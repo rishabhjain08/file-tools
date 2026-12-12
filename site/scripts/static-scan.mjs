@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allowedExternalOrigins, metaPolicy, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { collectLinkTargets, networkLock } from '../security/link-targets.mjs';
 import { TSA_URLS } from '../security/tsa-relay.mjs';
 import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
 import { LINK_HOSTS, URL_INVENTORY } from '../security/url-inventory.mjs';
@@ -194,6 +195,13 @@ function scanServiceWorker() {
     : 'null';
   if (!relay) fail('service-worker', 'sw.js has no TSA_RELAY setting');
   else if (relay[1] !== expectedRelay) fail('service-worker', `sw.js relay setting ${relay[1]} differs from ${expectedRelay}`);
+  const lock = text.match(/const NETWORK_LOCK = (\{[^\n]*\});/);
+  if (!lock) fail('service-worker', 'sw.js has no NETWORK_LOCK setting');
+  else {
+    const expected = JSON.stringify(networkLock(collectLinkTargets(dist, SITE_HOST)));
+    if (lock[1] !== expected) fail('service-worker', `sw.js network lock ${lock[1]} differs from ${expected}`);
+  }
+  if (!text.includes("headers.set('Connection-Allowlist'")) fail('service-worker', 'sw.js does not send the network lock');
   if (/__[A-Z_]+__/.test(text)) fail('service-worker', 'sw.js has an unfilled placeholder');
   if (fs.existsSync(path.join(dist, '_headers'))) fail('service-worker', 'dist/_headers should not ship');
 }

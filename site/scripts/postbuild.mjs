@@ -18,6 +18,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { metaPolicy, headerPolicy, allowedExternalOrigins, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { collectLinkTargets, networkLock } from '../security/link-targets.mjs';
 import { TSA_URLS } from '../security/tsa-relay.mjs';
 import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
 import { OCR_LANGUAGES, OCR_FONTS, EDITOR_FONTS } from '../assets/manifest.mjs';
@@ -116,10 +117,14 @@ function copyAssets() {
 
 // ---------------------------------------------------------- 2. service worker
 function installServiceWorker() {
+  // Links to other sites that the built pages show: the network lock lets
+  // exactly these open (site/security/link-targets.mjs).
+  const links = collectLinkTargets(dist, new URL(SITE_URL).host);
   const template = fs.readFileSync(path.join(siteDir, 'security/sw.js'), 'utf8');
   const sw = template
     .replace('__HEADER_CSP__', JSON.stringify(headerPolicy()))
     .replace('__ALLOWED_EXTERNAL_ORIGINS__', JSON.stringify(allowedExternalOrigins()))
+    .replace('__NETWORK_LOCK__', JSON.stringify(networkLock(links)))
     .replace(
       '__TSA_RELAY__',
       JSON.stringify(
@@ -134,7 +139,10 @@ function installServiceWorker() {
   }
   fs.writeFileSync(path.join(dist, 'sw.js'), sw);
 
-  const guard = fs.readFileSync(path.join(siteDir, 'security/guard.js'), 'utf8');
+  const guard = fs
+    .readFileSync(path.join(siteDir, 'security/guard.js'), 'utf8')
+    .replace('/*__LINK_TARGETS__*/[]', JSON.stringify(links));
+  if (guard.includes('__LINK_TARGETS__')) throw new Error('unfilled placeholder in guard.js');
   const hash = crypto.createHash('sha256').update(guard).digest('hex').slice(0, 10);
   const guardName = `assets/file-tools-guard-${hash}.js`;
   fs.writeFileSync(path.join(dist, guardName), guard);

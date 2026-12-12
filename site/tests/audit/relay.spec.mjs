@@ -104,7 +104,7 @@ const raw = base.extend({
 raw.describe('timestamp relay refuses everything else', () => {
   raw.skip(!configured, 'no timestamp relay configured in site/security/tsa-relay.mjs');
 
-  raw('a page or worker cannot use the relay to send data', async ({ page, context, server }) => {
+  async function tryTheRelay(page, server, context, route) {
     const seen = await routeRelay(context, server.origin);
     // Anything else outside is aborted and recorded, as in blocking.spec.mjs.
     const elsewhere = [];
@@ -115,8 +115,9 @@ raw.describe('timestamp relay refuses everything else', () => {
         return r.abort();
       }
     );
-    await page.goto(server.url, { waitUntil: 'load' });
+    await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+    await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
 
     const relay = TSA_RELAY_ORIGIN;
     const tsa = encodeURIComponent(TSA_URLS[0]);
@@ -169,7 +170,22 @@ raw.describe('timestamp relay refuses everything else', () => {
       { relay, tsa }
     );
     await page.waitForTimeout(1000);
+    return { outcome, seen, elsewhere };
+  }
 
+  raw('a page that does not timestamp cannot reach the relay at all', async ({ page, context, server }) => {
+    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'merge-pdf');
+    // The network lock lists only this site for such pages, so the browser
+    // refuses every attempt, even a beacon, before anything is sent.
+    for (const [name, result] of Object.entries(outcome)) {
+      expect(result, name).toBe('blocked');
+    }
+    expect(seen).toEqual([]);
+    expect(elsewhere).toEqual([]);
+  });
+
+  raw('the Timestamp page cannot use the relay to send data', async ({ page, context, server }) => {
+    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'timestamp-pdf');
     // The service worker stops these before the network. The one request
     // shaped like a timestamp request gets through it, and the relay refuses it.
     const { 'post as timestamp, small but not one': lookalike, ...rest } = outcome;

@@ -96,6 +96,13 @@ export const test = base.extend({
         const response = await page.goto(api.url(p), { waitUntil: 'load' });
         await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 20_000 });
         await page.waitForLoadState('load');
+        // The page guard holds file intake until the service worker confirms
+        // the network lock (site/security/guard.js).
+        await page.waitForFunction(
+          () => document.documentElement.getAttribute('data-file-tools-protection') === 'locked',
+          null,
+          { timeout: 20_000 }
+        );
         return response;
       },
     };

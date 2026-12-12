@@ -20,6 +20,15 @@
  *    and no other headers. Anything else sent to the relay is refused here,
  *    and the relay refuses it again.
  *
+ * 4. It switches on Chrome's network lock (Connection-Allowlist, Chrome and
+ *    Edge 152+) for every page and worker it serves: the browser itself then
+ *    refuses any connection to an address not on the list, by any route,
+ *    including links, pop-ups, page navigation and WebRTC, which the
+ *    Content-Security-Policy cannot cover. Pages may reach only this site;
+ *    only the pages that timestamp a PDF may also reach the relay. The lock
+ *    applies before this worker sees a request, so a page cannot use this
+ *    worker to get around it.
+ *
  * It caches nothing: every response comes from the site itself.
  * The constants below are filled in by site/scripts/postbuild.mjs.
  */
@@ -29,6 +38,7 @@
 const HEADER_CSP = __HEADER_CSP__;
 const ALLOWED_EXTERNAL_ORIGINS = __ALLOWED_EXTERNAL_ORIGINS__;
 const TSA_RELAY = __TSA_RELAY__; // { origin, targets, maxBytes } or null
+const NETWORK_LOCK = __NETWORK_LOCK__; // { standard, relayPages, relay }
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -46,8 +56,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// BentoPDF's sw-register.ts posts messages to the worker; nothing to do.
-self.addEventListener('message', () => {});
+// The page guard (guard.js) asks whether this worker applies the network
+// lock before it lets a tool accept files. BentoPDF's sw-register.ts also
+// posts messages here; those need no answer.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'file-tools-lock' && event.ports[0]) {
+    event.ports[0].postMessage({ lock: NETWORK_LOCK.standard });
+  }
+});
+
+/** The page a URL of this site names: 'merge-pdf', or '' for the home page. */
+function pageName(url) {
+  const scope = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scope)) return null;
+  return url.pathname.slice(scope.length).replace(/\.html$/, '').replace(/\/$/, '').replace(/^index$/, '');
+}
+
+/** Connection-Allowlist for a page or worker this worker serves. */
+function lockFor(request, url) {
+  if (request.destination === 'document' && NETWORK_LOCK.relay) {
+    if (NETWORK_LOCK.relayPages.includes(pageName(url))) return NETWORK_LOCK.relay;
+  }
+  return NETWORK_LOCK.standard;
+}
 
 const DOCUMENT_DESTINATIONS = new Set(['document', 'iframe', 'frame', 'worker', 'sharedworker']);
 
@@ -65,6 +96,7 @@ function withSecurityHeaders(response, request) {
   const type = headers.get('Content-Type') || '';
   if (DOCUMENT_DESTINATIONS.has(request.destination) || type.startsWith('text/html')) {
     headers.set('Content-Security-Policy', HEADER_CSP);
+    headers.set('Connection-Allowlist', lockFor(request, new URL(request.url)));
     headers.set(
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
@@ -77,8 +109,12 @@ function withSecurityHeaders(response, request) {
   });
 }
 
-/** Only a small RFC 3161 timestamp request may go to the relay. */
-async function toRelay(request, url) {
+/** Only a small RFC 3161 timestamp request, from a timestamping page, may go to the relay. */
+async function toRelay(request, url, clientId) {
+  const client = clientId ? await self.clients.get(clientId) : null;
+  if (!client || !NETWORK_LOCK.relayPages.includes(pageName(new URL(client.url)))) {
+    return Response.error();
+  }
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
   const params = [...url.searchParams.keys()];
   const allowed =
@@ -116,7 +152,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) {
     if (TSA_RELAY && url.origin === TSA_RELAY.origin) {
-      event.respondWith(toRelay(request, url));
+      event.respondWith(toRelay(request, url, event.clientId));
       return;
     }
     if (ALLOWED_EXTERNAL_ORIGINS.includes(url.origin)) {
