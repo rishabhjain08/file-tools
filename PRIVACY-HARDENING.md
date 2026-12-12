@@ -249,16 +249,31 @@ that the service worker's setting matches.
   can then only reach public timestamp authorities, which anyone can reach
   anyway.
 
-**Deploy or update the relay:**
-1. In Cloudflare, create an API token from the **Edit Cloudflare Workers**
-   template, limited to your account.
-2. In GitHub, add the repository secrets `CLOUDFLARE_API_TOKEN` and
-   `CLOUDFLARE_ACCOUNT_ID`.
-3. Run **Actions → "Deploy timestamp relay (File Tools)"**. It runs the relay's
-   unit tests, deploys it as `file-tools-tsa-relay`, and checks it from the
-   outside: each authority through the relay, plus the requests it must refuse.
-4. Put the address from the run summary into `TSA_RELAY_URL` and merge. The
-   audit then tests Timestamp PDF end to end.
+**Where it runs:** `https://file-tools-tsa-relay.poarish.workers.dev`, the
+Worker `file-tools-tsa-relay` in the site owner's Cloudflare account
+([dashboard](https://dash.cloudflare.com/?to=/:account/workers/services/view/file-tools-tsa-relay)).
+
+**How it is deployed (no token to manage):** Cloudflare's own GitHub
+integration builds it from this repository. Cloudflare's GitHub app has access
+to this repository only. Cloudflare deploys `site/relay/` (`npx wrangler
+deploy`) when it changes on `main`, after the pull request's audit and relay
+unit tests have passed. Preview builds are off. The token Cloudflare's build
+uses lives inside Cloudflare and has no expiry. The setup, done once:
+1. [Install Cloudflare's GitHub app](https://github.com/apps/cloudflare-workers-and-pages/installations/new)
+   for this repository only.
+2. [Create the Worker from the repository](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create):
+   *Import a repository*, project name `file-tools-tsa-relay`, path
+   `site/relay`, deploy command `npx wrangler deploy`, preview builds off.
+3. Optional: in the Worker's settings, set *Build watch paths* to `site/relay/*`.
+
+After each deploy from `main`, the **"Timestamp relay check"** job
+(`site/scripts/check-relay.mjs`) checks it from the outside. Each authority
+is tried through the relay, and the requests it must refuse are sent to it. It
+also runs on pull requests.
+
+*Fallback:* `.github/workflows/deploy-relay.yml` can deploy the same Worker
+with a Cloudflare API token (repository secrets `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`) if the integration is ever removed.
 
 To switch timestamping off again, empty `TSA_RELAY_URL`. To test locally
 without deploying, set `FILE_TOOLS_TSA_RELAY_URL` for the build, scan and

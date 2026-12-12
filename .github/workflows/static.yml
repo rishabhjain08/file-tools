@@ -143,6 +143,36 @@ jobs:
       - name: Check the published site
         run: node site/scripts/check-live-site.mjs "${SITE_URL}${BASE_URL}"
 
+  relay-check:
+    # The timestamp relay (site/security/tsa-relay.mjs), checked from the
+    # outside: real timestamp requests through it, and the requests it must
+    # refuse. Runs on pull requests (before Timestamp PDF depends on it) and
+    # after each deploy from main.
+    name: Timestamp relay check
+    needs: deploy
+    if: always() && (needs.deploy.result == 'success' || github.event_name == 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Check the relay
+        run: |
+          url=$(node --input-type=module -e "import { TSA_RELAY_URL } from './site/security/tsa-relay.mjs'; console.log(TSA_RELAY_URL)")
+          if [ -z "$url" ]; then
+            echo "No timestamp relay configured; nothing to check."
+            exit 0
+          fi
+          node site/scripts/check-relay.mjs "$url"
+
   timestamp-servers:
     # Information only: which timestamp servers a browser could use directly.
     # Never blocks a deploy and changes nothing.
