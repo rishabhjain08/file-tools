@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tool switched off - File Tools</title>
+    <meta name="description" content="This tool is switched off on this site." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="File Tools" />
+    <link href="/src/css/styles.css" rel="stylesheet" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  </head>
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+    <main class="container mx-auto px-4 py-12 max-w-2xl text-center text-gray-300 space-y-4">
+      <i data-lucide="shield-off" class="w-14 h-14 text-gray-500 mx-auto"></i>
+      <h1 class="text-2xl md:text-3xl font-bold text-white">This tool is switched off on this site</h1>
+      <p id="disabled-reason">FT_DISABLED_REASON</p>
+      <p>This keeps the promise that your files never leave your device and that nothing on this site can run unchecked code.</p>
+      <p class="flex flex-wrap justify-center gap-3 pt-4">
+        <a href="{{baseUrl}}" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg px-5 py-3">Back to home</a>
+        <a href="{{baseUrl}}all-tools" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white font-semibold rounded-lg px-5 py-3">See all tools</a>
+      </p>
+    </main>
+    {{> footer }}
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+  </body>
+</html>

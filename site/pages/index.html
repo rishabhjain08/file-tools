@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Free private file tools - File Tools</title>
+    <meta name="description" content="Combine and split PDFs, resize and convert pictures. Everything happens on your device." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="File Tools" />
+    <link href="/src/css/styles.css" rel="stylesheet" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  </head>
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+    <main class="container mx-auto px-4 py-8 md:py-12 max-w-5xl">
+      <header class="text-center mb-10">
+        <h1 class="text-3xl md:text-4xl font-bold text-white mb-3">What do you want to do?</h1>
+        <p id="privacy-promise" class="inline-flex items-center gap-2 text-green-300 bg-green-900/30 border border-green-800 rounded-full px-4 py-2 text-base">
+          <i data-lucide="shield-check" class="w-5 h-5"></i><span>Your files never leave your device.</span>
+        </p>
+      </header>
+      <section aria-labelledby="pdf-heading" class="mb-10">
+        <h2 id="pdf-heading" class="text-2xl font-bold text-white mb-4 flex items-center gap-2"><i data-lucide="file-text" class="w-6 h-6 text-indigo-400"></i>PDF tools</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+            <a href="{{baseUrl}}merge-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="files" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Combine PDFs</span><span class="block text-sm text-gray-400">Join several PDFs into one file</span></span>
+            </a>
+            <a href="{{baseUrl}}split-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="scissors" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Split a PDF</span><span class="block text-sm text-gray-400">Take out some pages, or cut it into parts</span></span>
+            </a>
+            <a href="{{baseUrl}}compress-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="minimize-2" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Make a PDF smaller</span><span class="block text-sm text-gray-400">Shrink a PDF so it is easier to email</span></span>
+            </a>
+            <a href="{{baseUrl}}image-to-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="file-image" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Pictures to PDF</span><span class="block text-sm text-gray-400">Turn photos or scans into one PDF</span></span>
+            </a>
+            <a href="{{baseUrl}}pdf-to-jpg" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="images" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">PDF to pictures</span><span class="block text-sm text-gray-400">Save each page as a JPG picture</span></span>
+            </a>
+            <a href="{{baseUrl}}rotate-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="rotate-cw" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Rotate PDF pages</span><span class="block text-sm text-gray-400">Turn pages that are sideways</span></span>
+            </a>
+            <a href="{{baseUrl}}sign-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="pen-line" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Sign a PDF</span><span class="block text-sm text-gray-400">Draw or type your signature on a PDF</span></span>
+            </a>
+            <a href="{{baseUrl}}organize-pdf" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="layout-grid" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Reorder or delete pages</span><span class="block text-sm text-gray-400">Drag pages into order, remove the ones you don’t need</span></span>
+            </a>
+        </div>
+      </section>
+      <section aria-labelledby="image-heading" class="mb-10">
+        <h2 id="image-heading" class="text-2xl font-bold text-white mb-4 flex items-center gap-2"><i data-lucide="image" class="w-6 h-6 text-indigo-400"></i>Image tools</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+            <a href="{{baseUrl}}compress-image" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="minimize-2" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Make pictures smaller</span><span class="block text-sm text-gray-400">Reduce file size, see before and after</span></span>
+            </a>
+            <a href="{{baseUrl}}resize-image" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="scaling" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Resize pictures</span><span class="block text-sm text-gray-400">By pixels, percentage or file size</span></span>
+            </a>
+            <a href="{{baseUrl}}convert-image" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="repeat" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Change picture format</span><span class="block text-sm text-gray-400">JPG, PNG and WebP</span></span>
+            </a>
+            <a href="{{baseUrl}}convert-image?to=jpg" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="smartphone" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">iPhone photos (HEIC) to JPG</span><span class="block text-sm text-gray-400">Open iPhone photos anywhere</span></span>
+            </a>
+            <a href="{{baseUrl}}crop-image" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="crop" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Crop a picture</span><span class="block text-sm text-gray-400">Cut away the edges</span></span>
+            </a>
+            <a href="{{baseUrl}}rotate-image" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="rotate-cw" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Rotate pictures</span><span class="block text-sm text-gray-400">Turn or mirror pictures</span></span>
+            </a>
+            <a href="{{baseUrl}}remove-image-details" class="group flex items-center gap-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-indigo-500 rounded-xl p-4 md:p-5 min-h-[76px] transition-colors">
+              <span class="flex-shrink-0 w-12 h-12 rounded-lg bg-indigo-600/20 text-indigo-300 flex items-center justify-center"><i data-lucide="map-pin-off" class="w-6 h-6"></i></span>
+              <span class="min-w-0"><span class="block text-lg font-semibold text-white">Remove photo location</span><span class="block text-sm text-gray-400">Strip GPS, date and camera details</span></span>
+            </a>
+        </div>
+      </section>
+      <section class="text-center">
+        <a href="{{baseUrl}}all-tools" id="more-tools" class="inline-flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white font-semibold rounded-xl px-6 py-4 text-lg">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>More tools (over 100 PDF tools)
+        </a>
+      </section>
+    </main>
+    {{> footer }}
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+  </body>
+</html>
