@@ -47,6 +47,10 @@ function replyStatus(buf) {
   return status.tag === 0x02 ? buf[status.start] : -1;
 }
 
+// Report values are limited to a 3-digit code and a plain error name.
+const httpCode = (n) => (Number.isInteger(n) && n >= 100 && n <= 599 ? n : 0);
+const errorName = (e) => (/^[A-Za-z]{1,40}$/.test(e?.name) ? e.name : 'Error');
+
 const send = (target, init = {}) =>
   fetch(`${base}/?url=${encodeURIComponent(target)}`, {
     method: 'POST',
@@ -61,11 +65,20 @@ for (const target of TSA_URLS) {
   try {
     const res = await send(target);
     const bytes = new Uint8Array(await res.arrayBuffer());
-    const status = res.status === 200 ? replyStatus(bytes) : null;
-    if (status === 0 || status === 1) granted++;
-    rows.push([target, res.status === 200 ? (status <= 1 ? 'timestamp granted' : `TSA refused (status ${status})`) : `relay answered ${res.status} (authority unreachable or bad reply)`]);
+    // Only fixed wording and the relay's HTTP status code reach the report:
+    // nothing read from a reply body is written anywhere.
+    const isGranted = res.status === 200 && [0, 1].includes(replyStatus(bytes));
+    if (isGranted) granted++;
+    rows.push([
+      target,
+      isGranted
+        ? 'timestamp granted'
+        : res.status === 200
+          ? 'the authority refused the request'
+          : `relay answered ${httpCode(res.status)} (authority unreachable or bad reply)`,
+    ]);
   } catch (e) {
-    rows.push([target, `error: ${e.message}`]);
+    rows.push([target, `request failed (${errorName(e)})`]);
   }
 }
 
@@ -82,9 +95,9 @@ const refusals = [];
 for (const [name, run, expected] of must) {
   let got;
   try {
-    got = (await run()).status;
+    got = httpCode((await run()).status);
   } catch (e) {
-    got = `error: ${e.message}`;
+    got = `request failed (${errorName(e)})`;
   }
   const ok = got === expected;
   if (!ok) failures++;
