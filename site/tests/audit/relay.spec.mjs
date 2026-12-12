@@ -51,7 +51,13 @@ test.describe('timestamp relay', () => {
     // On the context, not the page: the service worker sends the request.
     const seen = await routeRelay(context, server.origin);
     await audit.open(page, 'timestamp-pdf');
+    // The page says what will be sent, and where, before anything is chosen.
+    const notice = page.locator('#ft-relay-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('never the file itself');
+    await expect(notice).toContainText(new URL(TSA_RELAY_ORIGIN).host);
     await page.setInputFiles('#file-input', fixture('doc-a.pdf'));
+    await expect(page.locator('#ft-relay-button-note')).toBeVisible();
     await expect(page.locator('#tsa-section')).toBeVisible();
     await expect(page.locator('#process-btn')).toBeEnabled();
     const out = await download(page, () => page.click('#process-btn'));
@@ -71,6 +77,15 @@ test.describe('timestamp relay', () => {
     }
     // Only preflights and timestamp requests reached the relay.
     expect(seen.every((s) => s.method === 'POST' || s.method === 'OPTIONS')).toBe(true);
+  });
+
+  test('pages that concern timestamping say how it works', async ({ page, audit }) => {
+    await audit.open(page, 'digital-sign-pdf');
+    await expect(page.locator('#ft-signing-notice')).toContainText('sends nothing over the internet');
+    await audit.open(page, 'pdf-workflow');
+    await expect(page.locator('#ft-relay-workflow-note')).toContainText('never the file');
+    await audit.open(page, 'faq');
+    await expect(page.getByText('Does any tool send anything over the internet?')).toBeVisible();
   });
 });
 

@@ -8,7 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { Plugin } from 'vite';
-import { disabledReason, disabledToolIds } from './security/policy.mjs';
+import { disabledReason, disabledToolIds, TSA_RELAY_ORIGIN } from './security/policy.mjs';
 
 const siteDir = path.resolve(__dirname);
 const pagesDir = path.join(siteDir, 'pages');
@@ -42,6 +42,58 @@ function footerLinks(base: string): string {
       `;
 }
 
+// ------------------------------------------------------- relay notices
+// Timestamp PDF is the one tool that contacts anything outside this site: it
+// sends a fingerprint of the PDF through the site's relay to a timestamp
+// authority. These notices say so plainly wherever that is relevant. The
+// audit checks they are shown (site/tests/audit/relay.spec.mjs).
+const relayHost = () => (TSA_RELAY_ORIGIN ? new URL(TSA_RELAY_ORIGIN).host : '');
+
+function timestampNotice(base: string): string {
+  return `<div id="ft-relay-notice" role="note" class="bg-amber-900/30 border border-amber-600 rounded-lg p-4 mb-6 flex items-start gap-3">
+          <i data-lucide="send" class="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5"></i>
+          <div class="text-sm">
+            <p class="text-amber-200 font-semibold">This tool sends something over the internet</p>
+            <p class="text-amber-100/90 mt-1">To timestamp your PDF, this site sends a <strong>fingerprint</strong> of it (a short code calculated from the file, <strong>never the file itself</strong>) through File Tools' relay on Cloudflare (<code>${relayHost()}</code>) to the timestamp authority you choose below, such as DigiCert. The relay and the authority see that fingerprint, your IP address and the time. Nothing else from your file leaves your device.</p>
+            <p class="text-amber-100/90 mt-1">Every other tool on this site works without sending anything. <a href="${base}privacy-and-source" class="underline text-amber-200 hover:text-white">How this works</a></p>
+          </div>
+        </div>`;
+}
+
+function timestampButtonNote(): string {
+  return `<p id="ft-relay-button-note" class="text-xs text-amber-200/80 mt-2">Clicking sends only a fingerprint of your PDF, through the File Tools relay, to the authority selected above.</p>`;
+}
+
+function signingNotice(base: string): string {
+  return `<div id="ft-signing-notice" role="note" class="bg-gray-800 border border-gray-600 rounded-lg p-3 mb-6 text-sm text-gray-300">
+          Signing happens entirely on your device; this tool sends nothing over the internet. To add a trusted date and time, use <a href="${base}timestamp-pdf" class="underline text-indigo-300 hover:text-white">Timestamp PDF</a>, which sends a fingerprint of the PDF (never the file) through File Tools' relay to a timestamp authority.
+        </div>`;
+}
+
+const workflowNote = () =>
+  `<p id="ft-relay-workflow-note" class="text-xs text-amber-200/80 mt-1">Note: the Timestamp step sends a fingerprint of the PDF (never the file) through File Tools' relay to a timestamp authority. All other steps stay on your device.</p>`;
+
+/** Adds the relay notices to the pages they concern. Throws if a marker moved upstream. */
+function addRelayNotices(html: string, base: string): string {
+  if (!TSA_RELAY_ORIGIN) return html;
+  // Timestamp PDF: replace BentoPDF's generic "Internet connection required"
+  // box with an exact description, and repeat it under the button.
+  if (html.includes('data-i18n="tools:timestampPdf.name"')) {
+    const box = /<div\s+class="bg-blue-900\/30[^"]*"\s*>\s*<i\s+data-lucide="wifi"[\s\S]*?Timestamping requires contacting the selected TSA server[\s\S]*?<\/div>\s*<\/div>/;
+    if (!box.test(html)) throw new Error('file-tools: Timestamp PDF notice marker not found; update addRelayNotices');
+    html = html.replace(box, timestampNotice(base));
+    const button = /(<button\s+id="process-btn"[\s\S]*?<\/button>)/;
+    if (!button.test(html)) throw new Error('file-tools: Timestamp PDF button not found; update addRelayNotices');
+    html = html.replace(button, `$1\n          ${timestampButtonNote()}`);
+  }
+  // Digital Signature: say that signing itself sends nothing.
+  if (html.includes('data-i18n="tools:digitalSignPdf.subtitle"')) {
+    const subtitle = /(<p[^>]*data-i18n="tools:digitalSignPdf.subtitle"[^>]*>[\s\S]*?<\/p>)/;
+    html = html.replace(subtitle, `$1\n        ${signingNotice(base)}`);
+  }
+  return html;
+}
+
 export function fileToolsPlugin(): Plugin {
   const base = (process.env.BASE_URL || '/').replace(/\/?$/, '/');
   return {
@@ -65,6 +117,7 @@ export function fileToolsPlugin(): Plugin {
       order: 'post',
       handler(html) {
         if (!enabled()) return html;
+        html = addRelayNotices(html, base);
         // Source-code link on every page (AGPL), added to BentoPDF's simple
         // footer without editing its partial. The audit fails if it is missing.
         if (html.includes('<div id="simple-mode-lang-switcher"')) {
@@ -77,7 +130,9 @@ export function fileToolsPlugin(): Plugin {
         // that simple mode hides; give them a one-line footer of their own.
         const end = html.lastIndexOf('</body>');
         if (end < 0) return html;
-        const footer = `<footer class="flex-none border-t border-gray-700 bg-gray-800 px-3 py-2">${footerLinks(base)}</footer>`;
+        // The workflow builder has a Timestamp step: note it in its footer.
+        const isWorkflow = TSA_RELAY_ORIGIN !== '' && html.includes('pdf-workflow');
+        const footer = `<footer class="flex-none border-t border-gray-700 bg-gray-800 px-3 py-2">${footerLinks(base)}${isWorkflow ? workflowNote() : ''}</footer>`;
         return html.slice(0, end) + footer + html.slice(end);
       },
     },
