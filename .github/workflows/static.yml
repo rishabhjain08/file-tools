@@ -1,68 +1,133 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+# File Tools: build, audit, then deploy to GitHub Pages.
+#
+# Replaces BentoPDF's "Deploy static content to Pages" workflow (same file, so
+# an upstream change to it shows up as a merge conflict to review). The site
+# is deployed ONLY from main, and ONLY if the privacy audit passed in the same
+# run: `deploy` needs `audit`, and a failing step stops everything after it.
+# Pull requests into main run the audit but never deploy.
+#
+# Every action is pinned to a full commit SHA (the tag is in the comment).
+# See PRIVACY-HARDENING.md.
+name: Build, audit and deploy (File Tools)
 
 on:
-  # Runs on pushes targeting the default branch
   push:
-    branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: file-tools-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-
-# Configure these variables under your repo settings.
-# You will likely need to set BASE_URL to be the name of your repo eg 'bentopdf'
 env:
-  SIMPLE_MODE: ${{ vars.SIMPLE_MODE }}
-  BASE_URL: ${{ vars.BASE_URL }}/
-  SITE_URL: ${{ vars.SITE_URL }}
-  ALLOW_INDEXING: ${{ vars.ALLOW_INDEXING }}
   HUSKY: 0
+  # Written here, not in repository variables, so it is visible and reviewed.
+  BASE_URL: /file-tools/
+  SITE_URL: https://rishabhjain08.github.io
 
 jobs:
-  # Single deploy job since we're just deploying
+  audit:
+    name: Build and privacy audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+
+      - name: Install dependencies (exact versions from the lockfiles)
+        run: |
+          npm ci
+          npm ci --prefix site
+
+      - name: Install the test browser
+        working-directory: site
+        run: npx playwright install --with-deps chromium
+
+      - name: Type-check File Tools code
+        working-directory: site
+        run: npm run typecheck
+
+      - name: Build the site
+        run: node site/scripts/build.mjs
+
+      - name: Static scan of the built site
+        working-directory: site
+        run: npm run scan
+
+      - name: Network and CSP audit in a real browser
+        working-directory: site
+        run: npm run audit
+
+      - name: Keep the audit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: audit-report
+          path: |
+            site/test-results/audit-report.json
+            site/test-results/static-scan.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Package the site for Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: dist
+
   deploy:
+    name: Deploy to GitHub Pages
+    needs: audit
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+
+  timestamp-servers:
+    # Information only: which timestamp servers a browser could use directly.
+    # Never blocks a deploy and changes nothing.
+    name: Timestamp server check (information only)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: "20"
-      - name: Install dependencies
-        run: npm ci
-      - name: Build distribution
-        run: |
-          # export SIMPLE_MODE=${{ vars.SIMPLE_MODE }}
-          #  export BASE_URL=${{ vars.BASE_URL }}/ 
-          npm run build
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          # Upload entire repository
-          path: dist
-          name: github-pages-deployment
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-deployment
+          node-version: '22'
+      - name: Check
+        run: node site/scripts/check-tsa-cors.mjs
