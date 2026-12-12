@@ -423,6 +423,16 @@ above instead.
 
 ---
 
+## Rule for new features
+
+Anything that sends data over the internet must say so clearly on its own
+page before anything is sent: what, through which service, to whom, and what
+they see. It must also be named on related pages, in the FAQ and on the
+privacy page, and be covered by an audit test. Otherwise it stays switched
+off. The full project rules, including this one, are in `CLAUDE.md`.
+
+---
+
 ## Repository settings (done by the owner, in GitHub)
 
 1. **Actions:** enable Actions for the fork (Actions tab).
