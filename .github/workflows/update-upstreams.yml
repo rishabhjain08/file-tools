@@ -1,0 +1,66 @@
+# One-click update from the two upstream projects:
+#   BentoPDF  (alam00000/bentopdf)  - the PDF tools and the site itself
+#   OmniTools (iib0011/omni-tools)  - reference copy under vendor/omni-tools,
+#                                     source of the ported image code
+#
+# Run it from the Actions tab ("Run workflow"). It never touches main: it
+# puts the update on a new branch and gives you a link to open a pull
+# request. The pull request runs the full privacy audit; merge it only when
+# the audit passes. Nothing is deployed until it is merged into main.
+#
+# If an update also changes BentoPDF's own workflow files, GitHub does not let
+# this workflow push them; run site/scripts/update-upstreams.sh on your own
+# computer instead (see PRIVACY-HARDENING.md).
+name: Update from upstream projects
+
+on:
+  workflow_dispatch:
+    inputs:
+      which:
+        description: Which project to pull
+        type: choice
+        options: [both, bentopdf, omni-tools]
+        default: both
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main with full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Pull updates onto a new branch
+        env:
+          WHICH: ${{ inputs.which }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="update-upstreams/$(date -u +%Y-%m-%d)-run${GITHUB_RUN_NUMBER}"
+          git switch -c "$branch"
+          set -o pipefail
+          site/scripts/update-upstreams.sh "$WHICH" 2>&1 | tee update.log
+          {
+            echo "## Upstream update ($WHICH)"
+            echo
+            echo '```'
+            grep -E '^(==|unchanged|CHANGED|MOVED|All ported|[0-9]+ ported)' update.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
+            echo "Already up to date: nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push origin "$branch"
+          echo "**Next:** [open a pull request](https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1) and merge it once the audit passes." >> "$GITHUB_STEP_SUMMARY"

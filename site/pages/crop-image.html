@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Crop a picture - File Tools</title>
+    <meta name="description" content="Cut away the edges of a picture. You can also turn it while you crop." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="File Tools" />
+    <link href="/src/css/styles.css" rel="stylesheet" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  </head>
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+    <main id="uploader" class="min-h-screen flex flex-col items-center justify-start py-8 md:py-12 p-4 bg-gray-900">
+      <div id="tool-uploader" class="bg-gray-800 rounded-xl shadow-xl px-4 py-8 md:p-8 max-w-2xl w-full text-gray-200 border border-gray-700">
+        <a href="{{baseUrl}}" id="back-to-tools" class="flex items-center gap-2 text-indigo-300 hover:text-indigo-400 mb-6 font-semibold">
+          <i data-lucide="arrow-left"></i><span>Back to all tools</span>
+        </a>
+        <h1 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center gap-3">
+          <i data-lucide="crop" class="w-7 h-7 text-indigo-400"></i>Crop a picture
+        </h1>
+        <p class="text-gray-400 mb-6">Cut away the edges of a picture. You can also turn it while you crop.</p>
+        <div id="drop-zone" class="relative flex flex-col items-center justify-center w-full h-48 md:h-56 border-2 border-dashed border-gray-600 rounded-xl cursor-pointer bg-gray-900 hover:bg-gray-700 transition-colors duration-300">
+          <div class="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center pointer-events-none">
+            <i data-lucide="image-plus" class="w-10 h-10 mb-3 text-gray-400"></i>
+            <p class="mb-2 text-base text-gray-300 font-semibold">Tap to choose a picture, or drag it here</p>
+            <p class="text-xs text-gray-500">Your files never leave your device.</p>
+          </div>
+          <input id="file-input" type="file" class="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer" />
+        </div>
+        <div id="crop-editor" class="hidden">
+          <p id="crop-info" class="text-sm text-gray-400 mb-3"></p>
+          <div class="bg-gray-900 rounded-lg overflow-hidden max-h-[60vh]"><img id="crop-image" alt="Picture to crop" class="block max-w-full" /></div>
+          <div class="flex flex-wrap gap-2 mt-4" role="group" aria-label="Shape">
+            <button type="button" data-ratio="free" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg ring-2 ring-indigo-400">Free</button>
+            <button type="button" data-ratio="1:1" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg">Square</button>
+            <button type="button" data-ratio="4:3" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg">4:3</button>
+            <button type="button" data-ratio="3:2" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg">3:2</button>
+            <button type="button" data-ratio="16:9" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg">16:9</button>
+            <button type="button" id="rotate-left" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>Turn left</button>
+            <button type="button" id="rotate-right" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded-lg flex items-center gap-1"><i data-lucide="rotate-cw" class="w-4 h-4"></i>Turn right</button>
+          </div>
+          <button id="process-btn" type="button" class="btn-gradient w-full mt-6 text-lg py-4">Crop and download</button>
+          <button id="choose-other" type="button" class="w-full mt-3 text-indigo-300 hover:text-indigo-400 font-semibold">Choose another picture</button>
+          <p id="crop-result" class="text-sm text-gray-300 mt-3" aria-live="polite"></p>
+        </div>
+        <p id="privacy-note" class="mt-4 text-sm text-gray-400 flex items-start gap-2"><i data-lucide="shield-check" class="w-4 h-4 mt-0.5 flex-shrink-0 text-green-400"></i><span>Photo details such as location (GPS), date and camera are removed from the images you download.</span></p>
+      </div>
+    </main>
+
+    <div id="loader-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" role="status" aria-live="polite">
+      <div class="bg-gray-800 p-8 rounded-lg flex flex-col items-center gap-4 border border-gray-700 shadow-xl">
+        <div class="solid-spinner"></div>
+        <p id="loader-text" class="text-white text-lg font-medium">Working…</p>
+      </div>
+    </div>
+    <div id="alert-modal" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center z-50 hidden p-4" role="alertdialog" aria-modal="true">
+      <div class="bg-gray-800 rounded-lg shadow-xl p-6 max-w-sm w-full border border-gray-700">
+        <h3 id="alert-title" class="text-xl font-bold text-white mb-2">Notice</h3>
+        <p id="alert-message" class="text-gray-300 mb-6 whitespace-pre-line"></p>
+        <div class="flex justify-end">
+          <button id="alert-ok" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg">OK</button>
+        </div>
+      </div>
+    </div>
+    {{> footer }}
+
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+    <script type="module" src="/site/src/image-tools/crop-image.ts"></script>
+  </body>
+</html>

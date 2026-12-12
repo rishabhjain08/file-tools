@@ -61,3 +61,6 @@ bentopdf-pymupdf-wasm/
 /security-headers-docs.conf
 /dist-*.zip
 /docs/.vitepress/cache/
+
+# File Tools: audit output (site/tests)
+site/test-results/

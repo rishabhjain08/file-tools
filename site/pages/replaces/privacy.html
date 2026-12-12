@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy policy - File Tools</title>
+    <meta name="description" content="How File Tools keeps your files on your device." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="File Tools" />
+    <link href="/src/css/styles.css" rel="stylesheet" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  </head>
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+    <main class="container mx-auto px-4 py-8 md:py-12 max-w-3xl text-gray-300 space-y-6">
+      <h1 class="text-3xl font-bold text-white">Privacy policy</h1>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Your files stay on your device</h2>
+        <p>Every tool on this site runs inside your web browser. Your files are never uploaded: the site has no server that could receive them.</p>
+        <p>This is enforced by your browser, not just promised. Every page carries a security policy that only allows the page to talk to this site itself, and a second safety layer (a service worker) refuses any request to anywhere else. An automated test checks this before every update is published.</p>
+        <p>There are no accounts, no cookies, no adverts and no analytics.</p>
+        <p>The one exception: the digital-signature timestamp option, if switched on, sends a fingerprint (a hash) of the document (never the document itself) to the timestamp server you choose.</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Pictures</h2>
+        <p>Pictures you save with the image tools are rebuilt from their pixels, so hidden details such as location (GPS), date and camera model are removed.</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Hosting</h2>
+        <p>The site is hosted on GitHub Pages. Like any web host, GitHub receives the usual information your browser sends when it loads a page, such as your IP address and which page you opened. It never receives your files. See <a class="text-indigo-300 underline" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub's privacy statement</a>.</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Questions</h2>
+        <p>See the <a class="text-indigo-300 underline" href="{{baseUrl}}contact">contact page</a>.</p>
+      </section>
+    </main>
+    {{> footer }}
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+  </body>
+</html>

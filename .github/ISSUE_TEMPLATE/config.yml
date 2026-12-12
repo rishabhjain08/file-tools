@@ -1,8 +1,6 @@
+# File Tools (replaces BentoPDF's issue templates; see PRIVACY-HARDENING.md).
 blank_issues_enabled: false
 contact_links:
-  - name: 💬 Discord Community
-    url: https://discord.gg/Bgq3Ay3f2w
-    about: Join our Discord for quick questions and community support
-  - name: 📖 Documentation
-    url: https://github.com/nicholaschen09/BentoPDF#readme
-    about: Check the README for setup and usage instructions
+  - name: Privacy and how the site works
+    url: https://rishabhjain08.github.io/file-tools/privacy
+    about: How File Tools keeps your files on your device.

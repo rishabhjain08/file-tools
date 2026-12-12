@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About File Tools - File Tools</title>
+    <meta name="description" content="Free tools for PDFs and pictures that work entirely on your device." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="File Tools" />
+    <link href="/src/css/styles.css" rel="stylesheet" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  </head>
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+    <main class="container mx-auto px-4 py-8 md:py-12 max-w-3xl text-gray-300 space-y-6">
+      <h1 class="text-3xl font-bold text-white">About File Tools</h1>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">What this is</h2>
+        <p>File Tools is a free set of tools for everyday PDF and picture tasks: combining and splitting PDFs, making files smaller, turning photos into PDFs, resizing, converting and cropping pictures, and more.</p>
+        <p>Everything happens inside your web browser, on your own phone or computer. Your files are never sent anywhere.</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Who made it</h2>
+        <p>File Tools is built on <a class="text-indigo-300 underline" href="https://github.com/alam00000/bentopdf" rel="noopener noreferrer">BentoPDF</a>, an open-source PDF toolkit, with image tools that reuse code from <a class="text-indigo-300 underline" href="https://github.com/iib0011/omni-tools" rel="noopener noreferrer">OmniTools</a>. This site is an independent copy with extra privacy protection; it is not run by the BentoPDF or OmniTools projects.</p>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">Learn more</h2>
+        <ul class="list-disc pl-6 space-y-1">
+          <li><a class="text-indigo-300 underline" href="{{baseUrl}}privacy">Privacy policy</a></li>
+          <li><a class="text-indigo-300 underline" href="{{baseUrl}}faq">Questions and answers</a></li>
+          <li><a class="text-indigo-300 underline" href="{{baseUrl}}licensing">Licences and source code</a></li>
+        </ul>
+      </section>
+    </main>
+    {{> footer }}
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+  </body>
+</html>

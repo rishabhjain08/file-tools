@@ -10,6 +10,8 @@ import handlebars from 'vite-plugin-handlebars';
 import { resolve } from 'path';
 import fs from 'fs';
 import { createHash } from 'crypto';
+// File Tools additions (home page, image tools, CSP-safe HEIC); see site/
+import { fileToolsInputs, fileToolsPlugin } from './site/vite-plugin';
 
 function engineVersion(): string {
   try {
@@ -723,6 +725,7 @@ export default defineConfig(({ command }) => {
       flattenPagesPlugin(),
       rewriteHtmlPathsPlugin(),
       swPrecachePlugin(),
+      fileToolsPlugin(),
       tailwindcss(),
       nodePolyfills({
         include: ['buffer', 'stream', 'util', 'zlib', 'process'],
@@ -1041,6 +1044,7 @@ export default defineConfig(({ command }) => {
             __dirname,
             'src/pages/bates-numbering.html'
           ),
+          ...fileToolsInputs(),
         },
         output: {
           assetFileNames: (assetInfo) => {
