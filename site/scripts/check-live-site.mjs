@@ -3,12 +3,17 @@
 // each page answers 200, carries this repository's exact security policy as
 // its first tag, is File Tools (not raw source or a stale BentoPDF build), and
 // the service worker is the one this repository builds.
-// Usage: node site/scripts/check-live-site.mjs [https://rishabhjain08.github.io/file-tools/]
+// Usage: node site/scripts/check-live-site.mjs [--structure-only] [https://rishabhjain08.github.io/file-tools/]
+//   --structure-only  (pull requests) skip comparing the policy and the service
+//                     worker with this checkout, which may change them; check
+//                     only that the published site is a healthy File Tools build.
 // Writes a table to GITHUB_STEP_SUMMARY when run in GitHub Actions.
 import fs from 'node:fs';
 import { metaPolicy, allowedExternalOrigins } from '../security/policy.mjs';
 
-const base = new URL(process.argv[2] || 'https://rishabhjain08.github.io/file-tools/');
+const args = process.argv.slice(2);
+const structureOnly = args.includes('--structure-only');
+const base = new URL(args.find((a) => !a.startsWith('--')) || 'https://rishabhjain08.github.io/file-tools/');
 const PAGES = ['', 'all-tools', 'merge-pdf', 'compress-pdf', 'resize-image', 'convert-image', 'privacy-and-source'];
 const policy = metaPolicy();
 // Report values are fixed wording, a validated 3-digit code or a plain error
@@ -49,7 +54,8 @@ for (const page of PAGES) {
   const title = /<title>([^<]*)<\/title>/i.exec(text)?.[1] || '';
   const problems = [];
   if (!first) problems.push('policy is not the first tag');
-  else if (first[1] !== escapeHtml(policy) && first[1] !== policy) problems.push('policy differs from this repository');
+  else if (!structureOnly && first[1] !== escapeHtml(policy) && first[1] !== policy) problems.push('policy differs from this repository');
+  else if (structureOnly && !/default-src 'self'/.test(first[1].replace(/&#39;|&apos;/g, "'"))) problems.push('policy does not restrict to this site');
   if (csps.length !== 1) problems.push('not exactly one policy tag');
   if (!title || /BentoPDF/.test(title) || !/File Tools/.test(text)) problems.push('not a File Tools page');
   if (/\{\{>|\{\{baseUrl\}\}/.test(text)) problems.push('unbuilt template text (raw source served)');
@@ -60,11 +66,11 @@ const sw = await get('sw.js');
 const swOk =
   sw.status === 200 &&
   sw.text.includes('File Tools service worker') &&
-  sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`);
-check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? 'File Tools service worker, same allow-list as this repository' : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
+  (structureOnly || sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`));
+check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? (structureOnly ? 'File Tools service worker' : 'File Tools service worker, same allow-list as this repository') : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
 
 const md = [
-  `### Live site check: ${base.href}`,
+  `### Live site check${structureOnly ? ' (structure only)' : ''}: ${base.href}`,
   '',
   '| Address | Result | Details |',
   '| --- | --- | --- |',
