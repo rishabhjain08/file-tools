@@ -11,6 +11,10 @@ import { metaPolicy, allowedExternalOrigins } from '../security/policy.mjs';
 const base = new URL(process.argv[2] || 'https://rishabhjain08.github.io/file-tools/');
 const PAGES = ['', 'all-tools', 'merge-pdf', 'compress-pdf', 'resize-image', 'convert-image', 'privacy-and-source'];
 const policy = metaPolicy();
+// Report values are fixed wording, a validated 3-digit code or a plain error
+// name: nothing read from a response is written to the report.
+const httpCode = (n) => (Number.isInteger(n) && n >= 100 && n <= 599 ? n : 0);
+const errorName = (e) => (/^[A-Za-z]{1,40}$/.test(e?.name) ? e.name : 'Error');
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 async function get(path) {
@@ -19,7 +23,7 @@ async function get(path) {
       const res = await fetch(new URL(path, base), { redirect: 'follow', signal: AbortSignal.timeout(20000) });
       return { status: res.status, text: await res.text() };
     } catch (e) {
-      if (attempt >= 3) return { status: 0, text: '', error: e.name };
+      if (attempt >= 3) return { status: 0, text: '', error: errorName(e) };
       await new Promise((r) => setTimeout(r, 3000 * attempt));
     }
   }
@@ -36,7 +40,7 @@ for (const page of PAGES) {
   const label = `/${base.pathname.replace(/^\//, '')}${page}`;
   const { status, text, error } = await get(page);
   if (status !== 200) {
-    check(label, false, error ? `request failed (${error})` : `HTTP ${status}`);
+    check(label, false, error ? `request failed (${error})` : `HTTP ${httpCode(status)}`);
     continue;
   }
   const head = text.slice(0, 2000);
@@ -46,7 +50,7 @@ for (const page of PAGES) {
   const problems = [];
   if (!first) problems.push('policy is not the first tag');
   else if (first[1] !== escapeHtml(policy) && first[1] !== policy) problems.push('policy differs from this repository');
-  if (csps.length !== 1) problems.push(`${csps.length} policy tags`);
+  if (csps.length !== 1) problems.push('not exactly one policy tag');
   if (!title || /BentoPDF/.test(title) || !/File Tools/.test(text)) problems.push('not a File Tools page');
   if (/\{\{>|\{\{baseUrl\}\}/.test(text)) problems.push('unbuilt template text (raw source served)');
   check(label, problems.length === 0, problems.join('; ') || 'HTTP 200, policy first, File Tools page');
@@ -57,7 +61,7 @@ const swOk =
   sw.status === 200 &&
   sw.text.includes('File Tools service worker') &&
   sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`);
-check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? 'File Tools service worker, same allow-list as this repository' : `HTTP ${sw.status}, not this repository's service worker`);
+check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? 'File Tools service worker, same allow-list as this repository' : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
 
 const md = [
   `### Live site check: ${base.href}`,
