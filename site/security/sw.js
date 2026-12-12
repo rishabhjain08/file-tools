@@ -25,7 +25,9 @@
  *    refuses any connection to an address not on the list, by any route,
  *    including links, pop-ups, page navigation and WebRTC, which the
  *    Content-Security-Policy cannot cover. Pages may reach only this site;
- *    only the pages that timestamp a PDF may also reach the relay. The lock
+ *    only the pages that timestamp a PDF may also reach the relay, and only
+ *    while the visitor has switched the relay on (the site-wide setting at
+ *    the top of every page, off by default, stored by this worker). The lock
  *    applies before this worker sees a request, so a page cannot use this
  *    worker to get around it.
  *
@@ -56,14 +58,72 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// ------------------------------------------------- timestamp relay setting
+// Site-wide and OFF by default: while it is off, no page's lock lists the
+// relay and this worker forwards nothing to it. Kept in this worker's own
+// IndexedDB, so it holds across visits until the visitor changes it.
+let relaySetting = null; // null until read
+
+function settingsDb() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('file-tools-settings', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('settings');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+
+async function relayAllowed() {
+  if (!NETWORK_LOCK.relay) return false;
+  if (relaySetting === null) {
+    try {
+      const db = await settingsDb();
+      relaySetting = await new Promise((resolve) => {
+        const get = db.transaction('settings').objectStore('settings').get('relay');
+        get.onsuccess = () => resolve(get.result === true);
+        get.onerror = () => resolve(false);
+      });
+      db.close();
+    } catch {
+      relaySetting = false;
+    }
+  }
+  return relaySetting;
+}
+
+async function setRelayAllowed(allow) {
+  const value = allow === true && !!NETWORK_LOCK.relay;
+  const db = await settingsDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('settings', 'readwrite');
+    tx.objectStore('settings').put(value, 'relay');
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+  relaySetting = value;
+  return value;
+}
+
 // The page guard (guard.js) asks whether this worker applies the network
-// lock before it lets a tool accept files. BentoPDF's sw-register.ts also
-// posts messages here; those need no answer.
+// lock before it lets a tool accept files, and reads or changes the relay
+// setting. BentoPDF's sw-register.ts also posts messages here; those need no
+// answer.
 self.addEventListener('message', (event) => {
   // Only this site's own pages can message this worker; check it anyway.
   if (event.origin !== self.location.origin) return;
-  if (event.data && event.data.type === 'file-tools-lock' && event.ports[0]) {
-    event.ports[0].postMessage({ lock: NETWORK_LOCK.standard });
+  const data = event.data;
+  const port = event.ports[0];
+  if (!data || !port) return;
+  if (data.type === 'file-tools-lock') {
+    event.waitUntil(relayAllowed().then((relay) => port.postMessage({ lock: NETWORK_LOCK.standard, relay })));
+  } else if (data.type === 'file-tools-relay' && typeof data.allow === 'boolean') {
+    event.waitUntil(
+      setRelayAllowed(data.allow).then(
+        (relay) => port.postMessage({ relay }),
+        () => port.postMessage({ relay: relaySetting === true, failed: true })
+      )
+    );
   }
 });
 
@@ -74,17 +134,17 @@ function pageName(url) {
   return url.pathname.slice(scope.length).replace(/\.html$/, '').replace(/\/$/, '').replace(/^index$/, '');
 }
 
+const isRelayPage = (url) => !!NETWORK_LOCK.relay && NETWORK_LOCK.relayPages.includes(pageName(url));
+
 /** Connection-Allowlist for a page or worker this worker serves. */
-function lockFor(request, url) {
-  if (request.destination === 'document' && NETWORK_LOCK.relay) {
-    if (NETWORK_LOCK.relayPages.includes(pageName(url))) return NETWORK_LOCK.relay;
-  }
+function lockFor(request, url, relayOn) {
+  if (relayOn && request.destination === 'document' && isRelayPage(url)) return NETWORK_LOCK.relay;
   return NETWORK_LOCK.standard;
 }
 
 const DOCUMENT_DESTINATIONS = new Set(['document', 'iframe', 'frame', 'worker', 'sharedworker']);
 
-function withSecurityHeaders(response, request) {
+function withSecurityHeaders(response, request, relayOn) {
   // Opaque, redirect and error responses cannot be rebuilt; pass them on.
   if (!response || response.status === 0 || response.type === 'opaqueredirect') {
     return response;
@@ -98,7 +158,7 @@ function withSecurityHeaders(response, request) {
   const type = headers.get('Content-Type') || '';
   if (DOCUMENT_DESTINATIONS.has(request.destination) || type.startsWith('text/html')) {
     headers.set('Content-Security-Policy', HEADER_CSP);
-    headers.set('Connection-Allowlist', lockFor(request, new URL(request.url)));
+    headers.set('Connection-Allowlist', lockFor(request, new URL(request.url), relayOn));
     headers.set(
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
@@ -114,7 +174,7 @@ function withSecurityHeaders(response, request) {
 /** Only a small RFC 3161 timestamp request, from a timestamping page, may go to the relay. */
 async function toRelay(request, url, clientId) {
   const client = clientId ? await self.clients.get(clientId) : null;
-  if (!client || !NETWORK_LOCK.relayPages.includes(pageName(new URL(client.url)))) {
+  if (!client || !isRelayPage(new URL(client.url)) || !(await relayAllowed())) {
     return Response.error();
   }
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
@@ -171,6 +231,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(request).then((response) => withSecurityHeaders(response, request))
+    (async () => {
+      const relayOn = request.destination === 'document' && isRelayPage(url) ? await relayAllowed() : false;
+      return withSecurityHeaders(await fetch(request), request, relayOn);
+    })()
   );
 });

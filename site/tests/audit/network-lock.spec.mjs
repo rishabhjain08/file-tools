@@ -156,7 +156,8 @@ for (const route of ['merge-pdf', ...RELAY_PAGES.slice(0, 1)]) {
     // exact outside links the pages show, and the relay on timestamping pages.
     const response = await first.goto(`${server.url}${route}`, { waitUntil: 'load' });
     const lock = (await response.allHeaders())['connection-allowlist'];
-    expect(lock).toBe(connectionAllowlist(route, LINKS));
+    // The relay is off by default, so even a timestamping page lists no relay.
+    expect(lock).toBe(connectionAllowlist('', LINKS));
     await first.close();
 
     const leaks = {};
@@ -278,5 +279,33 @@ test('outside links: the ones the pages show open, nothing else does', async ({ 
   }
   expect(page.url()).toBe(`${server.url}privacy-and-source`);
   expect(reached).toEqual([source]);
+  await context.close();
+});
+
+test('the relay appears in the lock only on timestamping pages, and only while switched on', async ({ browser, server }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const lockOf = async (route) => {
+    const response = await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked', { timeout: 20_000 });
+    return (await response.allHeaders())['connection-allowlist'];
+  };
+  await lockOf('merge-pdf');
+  const set = (allow) =>
+    page.evaluate(
+      (allow) =>
+        new Promise((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = (e) => resolve(e.data.relay);
+          navigator.serviceWorker.controller.postMessage({ type: 'file-tools-relay', allow }, [channel.port2]);
+        }),
+      allow
+    );
+  expect(await lockOf(RELAY_PAGES[0])).toBe(connectionAllowlist('', LINKS));
+  expect(await set(true)).toBe(true);
+  expect(await lockOf(RELAY_PAGES[0])).toBe(connectionAllowlist(RELAY_PAGES[0], LINKS));
+  expect(await lockOf('merge-pdf')).toBe(connectionAllowlist('', LINKS));
+  expect(await set(false)).toBe(false);
+  expect(await lockOf(RELAY_PAGES[0])).toBe(connectionAllowlist('', LINKS));
   await context.close();
 });

@@ -301,10 +301,17 @@ ${sections.join('\n')}
 const filesStay = sec('Your files stay on your device', `        <p>Every tool on this site runs inside your web browser. Your files are never uploaded: the site has no server that could receive them.</p>
         <p>This is enforced by your browser, not just promised. Every page carries a security policy that only allows the page to talk to this site itself, a second safety layer (a service worker) refuses any request to anywhere else, and in Chrome and Edge the browser's network lock blocks every other way out (see below). An automated test checks all of this before every update is published.</p>
         <p>There are no accounts, no cookies, no adverts and no analytics.</p>
-        <p>The one exception is Timestamp PDF, when it is switched on. It sends a fingerprint (a short hash) of the document, never the document itself, through this site's own relay to the timestamp authority you choose, which seals it with the date and time. The relay accepts nothing but such a fingerprint and keeps nothing.</p>`);
+        <p>The one exception is Timestamp PDF, and only if you switch on the timestamp relay yourself (see below). It sends a fingerprint (a short hash) of the document, never the document itself, through this site's own relay to the timestamp authority you choose, which seals it with the date and time. The relay accepts nothing but such a fingerprint and keeps nothing.</p>`);
+const relaySettingSec = `      <section id="relay-setting" class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">The timestamp relay setting</h2>
+        <p>The bar at the top of every page shows whether the timestamp relay is on. It is <strong class="text-white">off</strong> until you turn it on, and it stays as you leave it in this browser.</p>
+        <p><strong class="text-white">While it is off</strong>, no tool sends anything over the internet. No page's network lock lists the relay, the site's service worker forwards nothing to it, and the page refuses any request to it too. Timestamp PDF and the Timestamp step of the workflow builder explain this and offer to turn it on.</p>
+        <p><strong class="text-white">While it is on</strong>, only Timestamp PDF and the workflow builder may use it, and only when you click to timestamp a PDF. They send a fingerprint of the PDF, never the file, through File Tools' relay on Cloudflare to the timestamp authority you choose. Cloudflare and that authority see the fingerprint, your IP address and the time. Every other page still cannot reach the relay at all.</p>
+        <p>The setting decides whether Cloudflare and the timestamp authorities are ever involved. Like every protection here, it is part of the site itself, so it does not protect against someone who took over the site.</p>
+      </section>`;
 const lockSec = `      <section id="network-lock" class="space-y-2">
         <h2 class="text-xl font-semibold text-white">The network lock (Chrome and Edge)</h2>
-        <p>In Chrome, Edge and other browsers built on Chromium version 152 or later, every page of this site also switches on the browser's network lock. The browser itself then refuses any connection to an address the page did not list, whatever route it tries: a request, a link, a pop-up, moving to another site, or a video-call style connection (WebRTC). Every page lists only this site. Only Timestamp PDF and the workflow builder (for its timestamp step) also list the timestamp relay, and they say so before anything is sent.</p>
+        <p>In Chrome, Edge and other browsers built on Chromium version 152 or later, every page of this site also switches on the browser's network lock. The browser itself then refuses any connection to an address the page did not list, whatever route it tries: a request, a link, a pop-up, moving to another site, or a video-call style connection (WebRTC). Every page lists only this site. Only Timestamp PDF and the workflow builder (for its timestamp step) can also list the timestamp relay, and only while you have switched it on.</p>
         <p><strong class="text-white">What it protects you from:</strong> a faulty or harmful piece of code inside the site, such as a library the site uses or a booby-trapped file you open, cannot send your files anywhere. A tool also will not accept a file until the lock is confirmed for that page.</p>
         <p><strong class="text-white">What it cannot protect you from:</strong> the lock is switched on by the site itself. Someone who took over the site (for example its GitHub account) could publish a version without it. No website can rule that out about itself. It also cannot protect against harmful software or browser extensions on your own device.</p>
         <p><strong class="text-white">Other browsers:</strong> Firefox and Safari do not have the network lock yet. There, the security policy and the service worker still keep your files on your device, but a few routes, such as pop-ups and WebRTC, are not covered. The site shows a short note in that case.</p>
@@ -322,7 +329,7 @@ const sourceSec = sec('Source code and licences', `        <p>This site is free 
 const privacy = infoPage(
   'Privacy and licences',
   'How this site keeps your files on your device, and where to find its source code.',
-  [filesStay, lockSec, picturesSec, hostingSec, sourceSec]
+  [filesStay, lockSec, relaySettingSec, picturesSec, hostingSec, sourceSec]
 );
 
 // Pages that replace BentoPDF's own company pages of the same name.
@@ -344,7 +351,7 @@ const replaces = {
   faq: infoPage('Questions and answers', 'Common questions about File Tools.', [
     sec('Is it free?', '        <p>Yes. There are no accounts, no limits and no adverts.</p>'),
     sec('Are my files uploaded?', `        <p>No. Every tool runs inside your browser, and the site's security rules stop it from sending your files anywhere. In Chrome and Edge (version 152 or later) the browser's network lock enforces this too. ${a('{{baseUrl}}privacy-and-source#network-lock', 'How this works')}.</p>`),
-    sec('Does any tool send anything over the internet?', `        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' relay on Cloudflare to the timestamp authority you choose, such as DigiCert. They see the fingerprint, your IP address and the time. The tool's page says this before you start, and only that page and the workflow builder may reach the relay at all. Signing a PDF, including with a digital certificate, sends nothing. ${a('{{baseUrl}}privacy', 'How this works')}.</p>`),
+    sec('Does any tool send anything over the internet?', `        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' relay on Cloudflare to the timestamp authority you choose, such as DigiCert. They see the fingerprint, your IP address and the time. It only works after you switch on the timestamp relay at the top of the page (it is off until you do), the tool's page says all this before you start, and only that page and the workflow builder may reach the relay at all. Signing a PDF, including with a digital certificate, sends nothing. ${a('{{baseUrl}}privacy', 'How this works')}.</p>`),
     sec('Does it work on my phone?', '        <p>Yes. The tools work in current versions of Chrome, Safari, Firefox and Edge on phones, tablets and computers. Very large files may be slow on older phones.</p>'),
     sec('Does it work offline?', '        <p>You need an internet connection to open the site. Once a tool has loaded, the work itself happens on your device.</p>'),
     sec('What happens to the location in my photos?', '        <p>Pictures you save with the image tools have hidden details such as location (GPS), date and camera model removed.</p>'),
@@ -354,7 +361,7 @@ const replaces = {
   licensing: infoPage('Licences', 'Licences of File Tools and the software it is built on.', [sourceSec,
     sec('Using the code', '        <p>You may use, copy and change this software under the terms of the AGPL-3.0. If you run a changed copy for others over a network, you must offer them its source code. No paid licence is sold here.</p>'),
   ]),
-  privacy: infoPage('Privacy policy', 'How File Tools keeps your files on your device.', [filesStay, lockSec, picturesSec, hostingSec,
+  privacy: infoPage('Privacy policy', 'How File Tools keeps your files on your device.', [filesStay, lockSec, relaySettingSec, picturesSec, hostingSec,
     sec('Questions', `        <p>See the ${a('{{baseUrl}}contact', 'contact page')}.</p>`),
   ]),
   terms: infoPage('Terms of use', 'The terms for using File Tools.', [
