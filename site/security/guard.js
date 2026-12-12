@@ -25,6 +25,13 @@
  *    by site/scripts/postbuild.mjs). Any other outside link would end on an
  *    error page, so a click on one shows its address instead.
  *
+ * 5. The timestamp relay is a site-wide setting, OFF by default, shown at the
+ *    top of every page. While it is off, no page's network lock lists the
+ *    relay, the service worker forwards nothing to it, and this guard refuses
+ *    any request to it as well (the only layer left where no service worker
+ *    runs). Turning it on asks for confirmation first; the service worker
+ *    stores the choice.
+ *
  * The result is recorded on <html data-file-tools-protection="..."> as
  * "locked" (served by the service worker) or "reduced" (no service worker).
  */
@@ -40,6 +47,55 @@
   var NOTE_KEY = 'file-tools-lock-note-closed';
   var ready = false;
   var LINK_TARGETS = /*__LINK_TARGETS__*/[];
+  // The timestamp relay's address(es) and the pages that may use it, or null
+  // when the site has no relay. Filled in by site/scripts/postbuild.mjs.
+  var RELAY = /*__RELAY__*/null;
+  var RELAY_KEY = 'file-tools-relay'; // only used where no service worker runs
+  var relayOn = false; // the site-wide setting: off until the service worker says otherwise
+  var mode = null; // 'locked' or 'reduced', once known
+  var isTop = window.top === window;
+
+  function pageName() {
+    var p = location.pathname;
+    if (p.indexOf(base) !== 0) return null;
+    return p.slice(base.length).replace(/\.html$/, '').replace(/\/$/, '').replace(/^index$/, '');
+  }
+  var onRelayPage = !!RELAY && RELAY.pages.indexOf(pageName()) !== -1;
+
+  // ------------------------------------- relay refused while it is off
+  if (RELAY && window.fetch) {
+    var nativeFetch = window.fetch;
+    window.fetch = function (input) {
+      if (!relayOn) {
+        try {
+          var u = new URL(input instanceof Request ? input.url : String(input), location.href);
+          if (RELAY.origins.indexOf(u.origin) !== -1) {
+            return Promise.reject(new TypeError('The timestamp relay is switched off in File Tools.'));
+          }
+        } catch (e) {
+          /* not a URL: let fetch report it */
+        }
+      }
+      return nativeFetch.apply(this, arguments);
+    };
+  }
+  // On a timestamping page, the main button points to the setting while it is off.
+  window.addEventListener(
+    'click',
+    function (event) {
+      if (!onRelayPage || relayOn) return;
+      var btn = event.target && event.target.closest ? event.target.closest('#process-btn') : null;
+      if (!btn) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var status = document.getElementById('ft-relay-status');
+      if (status) {
+        status.scrollIntoView({ block: 'center' });
+        status.style.outline = '2px solid #fbbf24';
+      }
+    },
+    true
+  );
 
   // ------------------------------------------------- hold file intake back
   function isFileInput(target) {
@@ -71,12 +127,122 @@
     window.addEventListener(type, hold, true);
   });
 
-  function release(state) {
+  function release(state, relay) {
     if (ready) return;
     ready = true;
+    mode = state;
+    if (state === 'locked') {
+      relayOn = relay === true;
+    } else {
+      try {
+        relayOn = localStorage.getItem(RELAY_KEY) === 'on';
+      } catch (e) {
+        relayOn = false;
+      }
+    }
     root.setAttribute('data-file-tools-protection', state);
+    root.setAttribute('data-file-tools-relay', relayOn ? 'on' : 'off');
     hideBar('wait');
     if (state !== 'locked' || !browserHasLock()) showBar('note');
+    renderRelaySetting();
+  }
+
+  // ------------------------------------------- the relay setting (visible)
+  var CONFIRM_ON =
+    'Turn on the timestamp relay?\n\n' +
+    'When you then use Timestamp PDF (or the Timestamp step of the workflow builder), a fingerprint of your PDF, ' +
+    "never the file itself, is sent through File Tools' relay on Cloudflare to the timestamp authority you choose. " +
+    'Cloudflare and that authority see the fingerprint, your IP address and the time.\n\n' +
+    'No other tool ever uses it. You can turn it off again at the top of any page.';
+
+  function setRelay(allow) {
+    if (allow && !window.confirm(CONFIRM_ON)) return;
+    function done(on) {
+      relayOn = on;
+      root.setAttribute('data-file-tools-relay', relayOn ? 'on' : 'off');
+      // The page's network lock is fixed when it loads: reload a timestamping
+      // page so its lock matches the new setting.
+      if (onRelayPage) location.reload();
+      else renderRelaySetting();
+    }
+    if (mode === 'locked' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      var channel = new MessageChannel();
+      channel.port1.onmessage = function (event) {
+        if (event.data && !event.data.failed) done(event.data.relay === true);
+      };
+      navigator.serviceWorker.controller.postMessage({ type: 'file-tools-relay', allow: allow }, [channel.port2]);
+    } else {
+      try {
+        if (allow) localStorage.setItem(RELAY_KEY, 'on');
+        else localStorage.removeItem(RELAY_KEY);
+      } catch (e) {
+        return;
+      }
+      done(allow);
+    }
+  }
+
+  function toggleButton(id, label, allow) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = id;
+    b.textContent = label;
+    b.setAttribute('aria-pressed', relayOn ? 'true' : 'false');
+    b.style.cssText =
+      'margin-left:8px;padding:2px 10px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600;' +
+      'background:#111827;color:#f9fafb;border:1px solid ' + (relayOn ? '#fbbf24' : '#34d399');
+    b.addEventListener('click', function () {
+      setRelay(allow);
+    });
+    return b;
+  }
+
+  function renderRelaySetting() {
+    if (!RELAY || !isTop) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', renderRelaySetting);
+      return;
+    }
+    var bar = document.getElementById('ft-network-setting');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ft-network-setting';
+      bar.setAttribute('role', 'region');
+      bar.setAttribute('aria-label', 'Network setting');
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    bar.style.cssText =
+      'position:relative;z-index:40;padding:6px 12px;text-align:center;font:13px/1.5 system-ui,sans-serif;' +
+      'color:#f3f4f6;border-bottom:1px solid ' + (relayOn ? '#b45309;background:#451a03' : '#065f46;background:#022c22');
+    bar.textContent = '';
+    var label = document.createElement('span');
+    label.id = 'ft-network-state';
+    label.textContent = relayOn
+      ? 'Timestamp relay: ON. Timestamp PDF and the workflow builder can send a fingerprint of a PDF (never the file) through it.'
+      : 'Timestamp relay: OFF. No tool sends anything over the internet.';
+    bar.appendChild(label);
+    bar.appendChild(toggleButton('ft-relay-toggle', relayOn ? 'Turn off' : 'Turn on', !relayOn));
+    var more = document.createElement('a');
+    more.href = base + 'privacy-and-source#relay-setting';
+    more.textContent = 'What is this?';
+    more.style.cssText = 'margin-left:10px;color:#93c5fd;text-decoration:underline';
+    bar.appendChild(more);
+
+    // Next to the timestamping notices, say whether the tool can work now.
+    var anchor = document.getElementById('ft-relay-notice') || document.getElementById('ft-relay-workflow-note');
+    if (anchor) {
+      var status = document.getElementById('ft-relay-status');
+      if (!status) {
+        status = document.createElement('p');
+        status.id = 'ft-relay-status';
+        anchor.parentNode.insertBefore(status, anchor.nextSibling);
+      }
+      status.style.cssText = 'margin:0 0 16px;font-size:14px;color:' + (relayOn ? '#fde68a' : '#f3f4f6');
+      status.textContent = relayOn
+        ? 'The timestamp relay is on, so this tool can send the fingerprint when you click.'
+        : 'The timestamp relay is off, so this tool cannot send anything. Turn it on to timestamp a PDF:';
+      if (!relayOn) status.appendChild(toggleButton('ft-relay-status-toggle', 'Turn on the timestamp relay', true));
+    }
   }
 
   // --------------------------------------- links the network lock refuses
@@ -114,7 +280,7 @@
   var bars = {};
   var BAR_IDS = { wait: 'ft-protection-wait', note: 'ft-protection-note', link: 'ft-link-blocked' };
   function showBar(kind, detail) {
-    if (bars[kind]) return;
+    if (bars[kind] || !isTop) return;
     if (kind === 'note') {
       try {
         if (localStorage.getItem(NOTE_KEY)) return;
@@ -219,7 +385,7 @@
         } catch (e) {
           /* ignore */
         }
-        release('locked');
+        release('locked', event.data.relay);
       } else {
         release('reduced');
       }

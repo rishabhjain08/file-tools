@@ -149,6 +149,42 @@ re-implemented in the same worker that blocks outside requests. On a first
 visit, the page loads once without the worker, then reloads itself once under
 it. The audit checks that `crossOriginIsolated` is true.
 
+### The timestamp relay setting (off by default)
+
+The bar at the top of every page (drawn by `guard.js`) shows a site-wide
+setting, **Timestamp relay: OFF/ON**. It starts off. Turning it on asks for
+confirmation with the same plain description as the tool's notice. The
+service worker stores the choice in its own IndexedDB, so it holds in that
+browser until changed.
+
+While it is off, three layers keep the relay out:
+
+1. no page's network lock lists the relay (the service worker sends the
+   relay pages the standard lock);
+2. the service worker forwards nothing to the relay;
+3. the page guard refuses any `fetch` to the relay, the only layer left in a
+   browser where no service worker runs (the setting is then kept in
+   `localStorage`).
+
+Timestamp PDF and the workflow builder show a status line under their notice
+with a button to turn it on, and the Timestamp button points there instead of
+failing. A change reloads a timestamping page, because its lock is fixed when
+it loads.
+
+What it is for: deciding whether Cloudflare and the timestamp authorities
+are ever involved. It is not a defence against code inside the site: page
+scripts can change it like the guard does. Even then, the relay accepts only
+a timestamp request of at most 256 bytes for a fixed list of authorities, and
+only from the two timestamping pages.
+
+Tests: `relay.spec.mjs` checks that the setting starts off on every page,
+that Timestamp PDF sends nothing while it is off, that declining the
+confirmation changes nothing, that the tool works after turning it on, and
+that turning it off holds. With it off, nothing reaches the relay even from
+Timestamp PDF; with it on, an ordinary page still reaches nothing.
+`network-lock.spec.mjs` checks the lock lists the relay only on a
+timestamping page and only while the setting is on.
+
 ### The network lock (Connection-Allowlist)
 
 **Why.** A Content-Security-Policy cannot stop every way out of a page. In
@@ -177,7 +213,8 @@ header, to every page and worker script it serves:
   them (`site/security/link-targets.mjs`); every host must be reviewed in
   `LINK_HOSTS`. Fetches and form posts to them stay blocked by the CSP;
 - Timestamp PDF and the workflow builder (`RELAY_PAGES` in
-  `site/security/policy.mjs`): the same, plus the relay origin.
+  `site/security/policy.mjs`): the same, plus the relay origin, but only
+  while the visitor has switched the relay on (below).
 
 Any other outside link would end on the browser's error page, so the page
 guard catches a click on one and shows its address to copy instead.

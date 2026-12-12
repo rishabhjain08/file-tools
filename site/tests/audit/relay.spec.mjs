@@ -2,8 +2,11 @@
 // These tests replace the real relay with a local copy of the same code
 // (site/relay/tsa-relay.mjs) in front of a throw-away test timestamp
 // authority, so nothing leaves the machine. They check that:
-//   - Timestamp PDF works, and the only thing it sends is a small RFC 3161
-//     request (a fingerprint), never the file;
+//   - the relay is a site-wide setting, off by default: while it is off,
+//     Timestamp PDF sends nothing and says how to turn it on;
+//   - once the visitor turns it on (at the top of the page, with a
+//     confirmation), Timestamp PDF works, and the only thing it sends is a
+//     small RFC 3161 request (a fingerprint), never the file;
 //   - nothing else a page or worker tries to send to the relay gets through:
 //     the service worker refuses it, and the relay refuses whatever is left.
 // Skipped when no relay is configured (site/security/tsa-relay.mjs).
@@ -17,6 +20,19 @@ import { handle, isTimeStampReq, MAX_REQUEST_BYTES } from '../../relay/tsa-relay
 import { fakeTsaFetch } from '../relay/fake-tsa.mjs';
 
 const configured = TSA_RELAY_ORIGIN !== '';
+
+/** Turns the site-wide relay setting on or off through the service worker. */
+async function setRelaySetting(page, allow) {
+  return page.evaluate(
+    (allow) =>
+      new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (e) => resolve(e.data);
+        navigator.serviceWorker.controller.postMessage({ type: 'file-tools-relay', allow }, [channel.port2]);
+      }),
+    allow
+  );
+}
 
 /** Sends everything addressed to the relay to a local copy of it, and records it. */
 async function routeRelay(target, siteOrigin) {
@@ -56,6 +72,31 @@ test.describe('timestamp relay', () => {
     await expect(notice).toBeVisible();
     await expect(notice).toContainText('never the file itself');
     await expect(notice).toContainText(new URL(TSA_RELAY_ORIGIN).host);
+
+    // The relay is off by default: the top of the page and the tool say so,
+    // and the button sends nothing.
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', 'off');
+    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+    await expect(page.locator('#ft-relay-status')).toContainText('The timestamp relay is off');
+    await page.setInputFiles('#file-input', fixture('doc-a.pdf'));
+    await expect(page.locator('#process-btn')).toBeEnabled();
+    await page.click('#process-btn');
+    await page.waitForTimeout(1500);
+    expect(seen).toEqual([]);
+
+    // The visitor turns it on at the top of the page and confirms. The page
+    // reloads so that its network lock includes the relay.
+    let confirmText = '';
+    page.once('dialog', (dialog) => {
+      confirmText = dialog.message();
+      return dialog.accept();
+    });
+    await page.click('#ft-relay-toggle');
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', 'on', { timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked');
+    expect(confirmText).toContain('never the file itself');
+    expect(confirmText).toContain('IP address');
+    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: ON');
     await page.setInputFiles('#file-input', fixture('doc-a.pdf'));
     await expect(page.locator('#ft-relay-button-note')).toBeVisible();
     await expect(page.locator('#tsa-section')).toBeVisible();
@@ -77,6 +118,27 @@ test.describe('timestamp relay', () => {
     }
     // Only preflights and timestamp requests reached the relay.
     expect(seen.every((s) => s.method === 'POST' || s.method === 'OPTIONS')).toBe(true);
+
+    // Turning it off again works from any page, and holds on Timestamp PDF.
+    await audit.open(page, 'merge-pdf');
+    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: ON');
+    await page.click('#ft-relay-toggle');
+    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+    await audit.open(page, 'timestamp-pdf');
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', 'off');
+  });
+
+  test('the relay setting is shown on every page and starts off', async ({ page, audit }) => {
+    for (const route of ['', 'merge-pdf', 'resize-image', 'privacy-and-source']) {
+      await audit.open(page, route);
+      await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+      await expect(page.locator('#ft-relay-toggle')).toHaveText('Turn on');
+    }
+    // Declining the confirmation changes nothing.
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.click('#ft-relay-toggle');
+    await page.waitForTimeout(500);
+    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
   });
 
   test('pages that concern timestamping say how it works', async ({ page, audit }) => {
@@ -104,7 +166,7 @@ const raw = base.extend({
 raw.describe('timestamp relay refuses everything else', () => {
   raw.skip(!configured, 'no timestamp relay configured in site/security/tsa-relay.mjs');
 
-  async function tryTheRelay(page, server, context, route) {
+  async function tryTheRelay(page, server, context, route, { relayOn = false } = {}) {
     const seen = await routeRelay(context, server.origin);
     // Anything else outside is aborted and recorded, as in blocking.spec.mjs.
     const elsewhere = [];
@@ -117,7 +179,11 @@ raw.describe('timestamp relay refuses everything else', () => {
     );
     await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+    if (relayOn) expect(await setRelaySetting(page, true)).toEqual({ relay: true });
     await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', relayOn ? 'on' : 'off', {
+      timeout: 20_000,
+    });
 
     const relay = TSA_RELAY_ORIGIN;
     const tsa = encodeURIComponent(TSA_URLS[0]);
@@ -173,10 +239,20 @@ raw.describe('timestamp relay refuses everything else', () => {
     return { outcome, seen, elsewhere };
   }
 
+  raw('with the relay switched off, even the Timestamp page reaches nothing', async ({ page, context, server }) => {
+    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'timestamp-pdf');
+    for (const [name, result] of Object.entries(outcome)) {
+      expect(result, name).toBe('blocked');
+    }
+    expect(seen).toEqual([]);
+    expect(elsewhere).toEqual([]);
+  });
+
   raw('a page that does not timestamp cannot reach the relay at all', async ({ page, context, server }) => {
-    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'merge-pdf');
-    // The network lock lists only this site for such pages, so the browser
-    // refuses every attempt, even a beacon, before anything is sent.
+    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'merge-pdf', { relayOn: true });
+    // Even with the relay switched on, the network lock lists only this site
+    // for such pages, so the browser refuses every attempt, even a beacon,
+    // before anything is sent.
     for (const [name, result] of Object.entries(outcome)) {
       expect(result, name).toBe('blocked');
     }
@@ -185,7 +261,7 @@ raw.describe('timestamp relay refuses everything else', () => {
   });
 
   raw('the Timestamp page cannot use the relay to send data', async ({ page, context, server }) => {
-    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'timestamp-pdf');
+    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'timestamp-pdf', { relayOn: true });
     // The service worker stops these before the network. The one request
     // shaped like a timestamp request gets through it, and the relay refuses it.
     const { 'post as timestamp, small but not one': lookalike, ...rest } = outcome;

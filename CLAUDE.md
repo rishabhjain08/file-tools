@@ -26,6 +26,9 @@ feature that sends anything over the internet, now or in future, must:
    outside address for a feature to `RELAY_PAGES` / the lock in
    `site/security/policy.mjs` and `site/security/link-targets.mjs`, for its
    pages only, and extend `site/tests/audit/network-lock.spec.mjs`.
+   Like the timestamp relay, it must be **off until the visitor switches it
+   on** in the site-wide setting at the top of every page (`guard.js`,
+   `sw.js`); while off, nothing may be sent.
 5. **Be documented in `PRIVACY-HARDENING.md`:** what is sent, why, and the risks.
 
 A feature that cannot meet these stays switched off (`DISABLED_TOOLS` in

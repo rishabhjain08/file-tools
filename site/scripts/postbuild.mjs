@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { metaPolicy, headerPolicy, allowedExternalOrigins, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { metaPolicy, headerPolicy, allowedExternalOrigins, RELAY_PAGES, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
 import { collectLinkTargets, networkLock } from '../security/link-targets.mjs';
 import { TSA_URLS } from '../security/tsa-relay.mjs';
 import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
@@ -141,8 +141,12 @@ function installServiceWorker() {
 
   const guard = fs
     .readFileSync(path.join(siteDir, 'security/guard.js'), 'utf8')
-    .replace('/*__LINK_TARGETS__*/[]', JSON.stringify(links));
-  if (guard.includes('__LINK_TARGETS__')) throw new Error('unfilled placeholder in guard.js');
+    .replace('/*__LINK_TARGETS__*/[]', JSON.stringify(links))
+    .replace(
+      '/*__RELAY__*/null',
+      JSON.stringify(RELAY_PAGES.length ? { origins: allowedExternalOrigins(), pages: RELAY_PAGES } : null)
+    );
+  if (/__[A-Z_]+__/.test(guard)) throw new Error('unfilled placeholder in guard.js');
   const hash = crypto.createHash('sha256').update(guard).digest('hex').slice(0, 10);
   const guardName = `assets/file-tools-guard-${hash}.js`;
   fs.writeFileSync(path.join(dist, guardName), guard);
