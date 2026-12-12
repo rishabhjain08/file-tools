@@ -309,6 +309,13 @@ npm run audit                 # browser audit (Playwright, Chromium)
 It writes every outside link to `site/test-results/static-scan.json` and
 prints them.
 
+**Live site check** (`site/scripts/check-live-site.mjs`, the "Live site check"
+job): after each deploy from `main`, it loads the published pages from the
+outside. Each must answer 200, carry this repository's exact policy as its
+first tag, and be a File Tools page, and the service worker must be this
+repository's. A failure turns the run red. On pull requests it checks the
+site as currently published, for information only.
+
 **Browser audit** (`site/tests/audit/`) serves `dist/` under `/file-tools/`
 from a local server, with no special headers (like GitHub Pages). Every
 outside request is recorded and fails the test, and is aborted so nothing
@@ -404,7 +411,9 @@ above instead.
 ## Repository settings (done by the owner, in GitHub)
 
 1. **Actions:** enable Actions for the fork (Actions tab).
-2. **Pages:** Settings → Pages → Source: **GitHub Actions**.
+2. **Pages:** Settings → Pages → Source: **GitHub Actions** (done). Never
+   "Deploy from a branch": that publishes the raw source, skipping the build
+   and the audit.
 3. **Protect `main`:** Settings → Rules → add a branch ruleset for `main`:
    - require a pull request;
    - require the status check **"Build and privacy audit"**;

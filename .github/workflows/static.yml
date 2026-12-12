@@ -115,6 +115,34 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
 
+  live-check:
+    # After a deploy from main: the published site must be this repository's
+    # audited build (fails the run if not). On pull requests it checks the
+    # site as currently published, for information only.
+    name: Live site check
+    needs: deploy
+    if: always() && (needs.deploy.result == 'success' || github.event_name == 'pull_request')
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Wait for the new version to be served
+        if: github.event_name != 'pull_request'
+        run: sleep 60
+
+      - name: Check the published site
+        run: node site/scripts/check-live-site.mjs "${SITE_URL}${BASE_URL}"
+
   timestamp-servers:
     # Information only: which timestamp servers a browser could use directly.
     # Never blocks a deploy and changes nothing.
