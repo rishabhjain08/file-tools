@@ -11,11 +11,13 @@
 // To review a new host: run `npm run scan` in site/, read where it appears
 // (the scan prints the files), then add it to the right group below.
 
+import { TSA_RELAY_ORIGIN } from './policy.mjs';
+
 export const URL_INVENTORY = [
   {
     kind: 'own-site',
-    why: 'This site itself (canonical links, sitemap, language links).',
-    hosts: ['rishabhjain08.github.io'],
+    why: 'This site itself (canonical links, sitemap, language links), and its own timestamp relay when one is configured (site/security/tsa-relay.mjs).',
+    hosts: ['rishabhjain08.github.io', ...(TSA_RELAY_ORIGIN ? [new URL(TSA_RELAY_ORIGIN).host] : [])],
   },
   {
     kind: 'identifier',

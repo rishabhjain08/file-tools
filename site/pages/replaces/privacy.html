@@ -25,7 +25,7 @@
         <p>Every tool on this site runs inside your web browser. Your files are never uploaded: the site has no server that could receive them.</p>
         <p>This is enforced by your browser, not just promised. Every page carries a security policy that only allows the page to talk to this site itself, and a second safety layer (a service worker) refuses any request to anywhere else. An automated test checks this before every update is published.</p>
         <p>There are no accounts, no cookies, no adverts and no analytics.</p>
-        <p>The one exception: the digital-signature timestamp option, if switched on, sends a fingerprint (a hash) of the document (never the document itself) to the timestamp server you choose.</p>
+        <p>The one exception is Timestamp PDF, when it is switched on. It sends a fingerprint (a short hash) of the document, never the document itself, through this site's own relay to the timestamp authority you choose, which seals it with the date and time. The relay accepts nothing but such a fingerprint and keeps nothing.</p>
       </section>
       <section class="space-y-2">
         <h2 class="text-xl font-semibold text-white">Pictures</h2>

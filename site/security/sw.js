@@ -14,14 +14,21 @@
  *    which some tools need for SharedArrayBuffer (the coi-serviceworker
  *    technique, re-implemented here so the same worker can also block requests).
  *
+ * 3. If the site's timestamp relay is configured (site/security/tsa-relay.mjs),
+ *    it lets through to the relay only a small POST timestamp request for one
+ *    of the listed timestamp authorities, rebuilt with no cookies, no referrer
+ *    and no other headers. Anything else sent to the relay is refused here,
+ *    and the relay refuses it again.
+ *
  * It caches nothing: every response comes from the site itself.
- * The two constants below are filled in by site/scripts/postbuild.mjs.
+ * The constants below are filled in by site/scripts/postbuild.mjs.
  */
 /* eslint-env serviceworker */
 'use strict';
 
 const HEADER_CSP = __HEADER_CSP__;
 const ALLOWED_EXTERNAL_ORIGINS = __ALLOWED_EXTERNAL_ORIGINS__;
+const TSA_RELAY = __TSA_RELAY__; // { origin, targets, maxBytes } or null
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -70,6 +77,33 @@ function withSecurityHeaders(response, request) {
   });
 }
 
+/** Only a small RFC 3161 timestamp request may go to the relay. */
+async function toRelay(request, url) {
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  const params = [...url.searchParams.keys()];
+  const allowed =
+    request.method === 'POST' &&
+    url.pathname === '/' &&
+    !url.username && !url.password && !url.hash &&
+    params.length === 1 &&
+    params[0] === 'url' &&
+    TSA_RELAY.targets.includes(url.searchParams.get('url')) &&
+    type === 'application/timestamp-query';
+  if (!allowed) return Response.error();
+  const body = await request.clone().arrayBuffer();
+  if (body.byteLength === 0 || body.byteLength > TSA_RELAY.maxBytes) return Response.error();
+  return fetch(url.href, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/timestamp-query' },
+    body,
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   let url;
@@ -81,6 +115,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) {
+    if (TSA_RELAY && url.origin === TSA_RELAY.origin) {
+      event.respondWith(toRelay(request, url));
+      return;
+    }
     if (ALLOWED_EXTERNAL_ORIGINS.includes(url.origin)) {
       return; // let the browser handle it; the CSP still applies
     }

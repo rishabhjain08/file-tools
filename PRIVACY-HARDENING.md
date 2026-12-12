@@ -63,7 +63,11 @@ Update this table whenever you pull an update (see [Updating](#updating-from-ups
 - `site/security/`:
   - `policy.mjs`: **the single source of the policy**, its exceptions, the switched-off tools and the allowed timestamp servers;
   - `sw.js`, `guard.js`: the service worker and the page guard;
-  - `url-inventory.mjs`: the reviewed list of every outside address mentioned in the code.
+  - `url-inventory.mjs`: the reviewed list of every outside address mentioned in the code;
+  - `tsa-relay.mjs`: the timestamp relay's address (empty means Timestamp PDF stays off).
+- `site/relay/`: the timestamp relay, a Cloudflare Worker, with its pinned deploy
+  tooling. `.github/workflows/deploy-relay.yml` deploys it;
+  `site/scripts/check-relay.mjs` checks it from the outside.
 - `site/vite-plugin.ts`:
   - the new home page becomes `index.html`, and BentoPDF's tool grid becomes `all-tools.html`;
   - adds the footer links (with the source-code link required by the AGPL);
@@ -120,7 +124,7 @@ Every page also has `<meta name="referrer" content="same-origin">`.
 | Directive | Added | Why |
 |---|---|---|
 | `frame-src` | `'self' blob:` | PDF previews and the bundled pdf.js viewers are shown in frames, some loaded from `blob:` URLs made from the user's own file. Without it previews stay blank. Only this site and local `blob:` frames are allowed. |
-| `connect-src` | *(nothing yet)* | Would hold trusted timestamp servers, once one passes the browser check (see below). |
+| `connect-src` | the timestamp relay's address, only when `TSA_RELAY_URL` is set | The site's own relay for Timestamp PDF (see "Timestamp PDF and the relay"). Nothing else outside is ever allowed. |
 
 - **Not used:** `'unsafe-eval'` and `'unsafe-inline'` in `script-src`.
   BentoPDF's inline scripts are moved into files at build time. The tools that
@@ -153,7 +157,7 @@ from `DISABLED_TOOLS` in `site/security/policy.mjs`.
 |---|---|---|
 | Word, Excel, PowerPoint, ODT, ODS, ODP, ODG, RTF, Publisher, Visio, WordPerfect, WPS and Pages to PDF (13 tools) | The LibreOffice WebAssembly engine runs JavaScript `eval` in its worker, so it needs `'unsafe-eval'`. | (a) allow `'unsafe-eval'` on those pages only: `eval` cannot reach the network, since `connect-src` and the service worker still block outside requests, but it removes one layer against injected code; (b) keep them off. |
 | PDF to TIFF | `wasm-vips` (TIFF encoder) needs `'unsafe-eval'`. | (a) as above; (b) rewrite with a small TIFF encoder such as `utif`; (c) keep off. |
-| Timestamp PDF | Needs an outside timestamp server; none is enabled yet. | See next section. |
+| Timestamp PDF | Needs an outside timestamp server. Switches on by itself once the relay is deployed and `TSA_RELAY_URL` is set. | See "Timestamp PDF and the relay". |
 | Advanced engine settings (`wasm-settings`) | Lets a visitor point the site at outside engine servers. This build serves every engine itself. | none needed |
 
 **Also removed:**
@@ -193,24 +197,73 @@ started at `/` instead of `/file-tools/`). The audit checks all of these.
 off by default on forks: switch them on in Settings → General → Features →
 Issues, or change the Contact page.
 
-### Timestamp servers (Digital Signature)
+### Timestamp PDF and the relay
 
-You allowed trusted timestamp servers for signing. A web page can only use a
-timestamp server that answers over https **and** allows cross-site browser
-requests (CORS). Four of BentoPDF's five presets are plain `http://`, which
-browsers block on an https site.
+**What it is.** Timestamp PDF adds a seal from an independent timestamp
+authority (DigiCert, Sectigo, and so on, the presets in
+`src/js/config/timestamp-tsa.ts`). The seal proves the PDF existed in exactly
+this form at that moment. Only a fingerprint of the signature (a 32-byte
+SHA-256 hash) is sent, never the document. Digital Signature with your own
+certificate does not use a timestamp server.
 
-`site/scripts/check-tsa-cors.mjs` tests each server the way a browser would. It
-runs in the **"Timestamp server check"** job of the workflow (information only).
-If a server passes:
-1. add its origin to `ALLOWED_TSA_ORIGINS` in `site/security/policy.mjs`;
-2. make sure BentoPDF's preset list (`src/js/config/timestamp-tsa.ts`) uses its
-   https address.
+**Why a relay.** A web page may read another site's answer only if that site
+allows it (CORS), and none of the timestamp authorities do; four of the five
+presets are also plain `http://`, which browsers block on an https site. The
+"Timestamp server check" job (`site/scripts/check-tsa-cors.mjs`) confirms that
+none can be used directly. A server is not bound by these browser rules, so a
+small relay can pass the request on.
 
-The policy, the service worker allow-list and the static scan all follow
-automatically, and Timestamp PDF switches back on. Only a hash of the
-document is ever sent to the server, never the document. Signing with your
-own certificate file works without any server.
+**What the relay accepts** (`site/relay/tsa-relay.mjs`, about 200 lines, no
+dependencies). Everything else gets an empty error answer:
+- POST only, from this site's origin only;
+- to `/?url=<one of the preset authorities, exactly>`, nothing else in the address;
+- `Content-Type: application/timestamp-query`, at most 256 bytes;
+- a well-formed RFC 3161 request: version 1, a SHA-256/384/512 fingerprint of
+  exactly the right length, optionally a nonce of at most 16 bytes and the
+  one-byte certReq flag. Policy fields, extensions and trailing bytes are
+  refused, so nothing but the fingerprint can travel.
+
+It forwards with no cookies or other headers, never follows redirects, passes
+back only a 200 timestamp reply of at most 64 KB, and keeps nothing:
+Cloudflare logs and traces are switched off in `site/relay/wrangler.toml`.
+
+**What the site allows.** When `TSA_RELAY_URL` in `site/security/tsa-relay.mjs`
+is set, the relay's origin is added to `connect-src` and the service worker's
+allow-list, and Timestamp PDF switches on. The service worker adds its own
+check: it lets through only a small POST timestamp request for a preset
+authority, rebuilt with no cookies and no referrer. The static scan checks
+that the service worker's setting matches.
+
+**Risks, and why they are small:**
+- *The relay sees* the fingerprint, the visitor's IP address and the time. A
+  fingerprint cannot be turned back into the document.
+- *It cannot fake a timestamp:* the authority signs the reply, and PDF readers
+  check that signature.
+- *It cannot be used to send files out.* Even injected code could at most send
+  a 32-byte value to the relay, which hands it only to a timestamp authority.
+  Nobody else can read it back.
+- *It is one more service.* If it is down, only Timestamp PDF fails. It runs on
+  Cloudflare's free plan in the site owner's account, and Cloudflare sees the
+  requests.
+- *Abuse by others:* a non-browser client can fake the Origin header, but it
+  can then only reach public timestamp authorities, which anyone can reach
+  anyway.
+
+**Deploy or update the relay:**
+1. In Cloudflare, create an API token from the **Edit Cloudflare Workers**
+   template, limited to your account.
+2. In GitHub, add the repository secrets `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. Run **Actions → "Deploy timestamp relay (File Tools)"**. It runs the relay's
+   unit tests, deploys it as `file-tools-tsa-relay`, and checks it from the
+   outside: each authority through the relay, plus the requests it must refuse.
+4. Put the address from the run summary into `TSA_RELAY_URL` and merge. The
+   audit then tests Timestamp PDF end to end.
+
+To switch timestamping off again, empty `TSA_RELAY_URL`. To test locally
+without deploying, set `FILE_TOOLS_TSA_RELAY_URL` for the build, scan and
+audit. The audit replaces the relay with a local copy of the same code, in
+front of a throw-away test authority made with `openssl`.
 
 ---
 
@@ -273,6 +326,12 @@ and in workers through the console. It covers:
   tools, rotate, crop;
 - **blocking:** a page script and a background worker each try to send data
   to another site and are stopped. The service worker's headers are checked.
+- **timestamp relay** (when configured): Timestamp PDF works through a local
+  copy of the relay, and every request it sends is a valid timestamp request
+  of at most 256 bytes. Data sent to the relay any other way (fetch, beacon,
+  image, worker) is stopped by the service worker or refused by the relay, and
+  nothing reaches a timestamp authority. The relay's own unit tests
+  (`site/tests/relay/`) run before the build.
 
 ---
 
@@ -357,11 +416,15 @@ above instead.
 6. **Sponsor button:** BentoPDF's `.github/FUNDING.yml` asks visitors to fund
    BentoPDF's author. Keep it as credit, or untick Settings → General →
    Features → **Sponsorships**.
-7. **Switch off BentoPDF's CLA bot:** Actions → "CLA Assistant" → *Disable
+7. **Switch off BentoPDF's CLA bot** (done): Actions → "CLA Assistant" → *Disable
    workflow*. It would ask you to sign BentoPDF's contributor agreement on
    your own pull requests and can write to the repo. BentoPDF's other
    workflows check that they run in `alam00000/bentopdf` and do nothing here.
    "Tests", "SEO audit", CodeQL and Trivy are harmless and can stay.
+8. **Switch off BentoPDF's Docker publishing:** Actions → "Build and Push Docker
+   Images (Default + Simple Mode)" → *Disable workflow*. It runs on every push
+   to `main`, and its arm64 job has no fork check, so it publishes a BentoPDF
+   (not File Tools) container image to your GitHub packages.
 
 ---
 
@@ -389,5 +452,8 @@ above instead.
   for the tested jobs.
 - **Browser bugs or extensions** sit outside the site's control. An extension
   with access to the page can read what the page shows.
+- **Timestamp relay:** when switched on, it is the one outside address the site
+  may contact. See "Timestamp PDF and the relay" for what it accepts and why
+  that cannot carry files.
 - **LGPL HEIC decoder:** shipped unmodified in its own worker file, which
   keeps it replaceable as the LGPL requires.

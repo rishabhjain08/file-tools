@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 import { startStaticServer } from '../static-server.mjs';
+import { TSA_RELAY_ORIGIN } from '../../security/policy.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const DIST = path.resolve(process.env.DIST_DIR || path.join(here, '../../../dist'));
@@ -36,10 +37,17 @@ export const test = base.extend({
     const external = [];
     const violations = [];
     const errors = [];
+    // Set only by tests that route the timestamp relay to a local copy and
+    // check every request it receives themselves (relay.spec.mjs).
+    let relayChecked = false;
+    const isOutside = (url) =>
+      url.protocol.startsWith('http') &&
+      url.origin !== server.origin &&
+      !(relayChecked && url.origin === TSA_RELAY_ORIGIN);
 
     // Abort and record anything that is not our local server.
     await context.route(
-      (url) => url.protocol.startsWith('http') && url.origin !== server.origin,
+      (url) => isOutside(url),
       (route) => {
         external.push(route.request().url());
         return route.abort('blockedbyclient');
@@ -47,7 +55,7 @@ export const test = base.extend({
     );
     context.on('request', (request) => {
       const url = new URL(request.url());
-      if (url.protocol.startsWith('http') && url.origin !== server.origin) {
+      if (isOutside(url)) {
         external.push(request.url());
       }
     });
@@ -79,6 +87,10 @@ export const test = base.extend({
       violations,
       errors,
       url: (p = '') => `${server.url}${p.replace(/^\//, '')}`,
+      /** The calling test routes the relay itself and checks what reaches it. */
+      relayCheckedByTest() {
+        relayChecked = true;
+      },
       /** Open a page the way a returning visitor sees it: under the service worker. */
       async open(page, p = '') {
         const response = await page.goto(api.url(p), { waitUntil: 'load' });
