@@ -51,7 +51,7 @@ test('a page script cannot send data to another site', async ({ page, context, s
     // outcome is judged by the CSP report below and by \`reached\`.
     results.beaconCspBlocked = await new Promise((resolve) => {
       const onViolation = (e) => {
-        if (e.blockedURI.startsWith('https://example.org')) resolve(true);
+        if (URL.canParse(e.blockedURI) && new URL(e.blockedURI).host === 'example.org') resolve(true);
       };
       document.addEventListener('securitypolicyviolation', onViolation);
       try {

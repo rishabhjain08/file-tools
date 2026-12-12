@@ -78,7 +78,8 @@ export function metadataFound(buf) {
     for (const seg of jpegSegments(buf)) {
       const body = buf.subarray(seg.start + 2, seg.start + seg.length);
       if (seg.marker === 0xe1 && body.toString('latin1').startsWith('Exif')) found.push('EXIF block');
-      if (seg.marker === 0xe1 && body.toString('latin1').includes('http://ns.adobe.com/xap')) found.push('XMP block');
+      // An XMP segment starts with its namespace identifier (Adobe XMP spec, part 3).
+      if (seg.marker === 0xe1 && body.toString('latin1').startsWith('http://ns.adobe.com/xap/1.0/\0')) found.push('XMP block');
       if (seg.marker === 0xed) found.push('IPTC block');
     }
   }

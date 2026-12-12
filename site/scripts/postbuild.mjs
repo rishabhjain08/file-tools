@@ -145,11 +145,21 @@ function walk(dir, out = []) {
 }
 
 const EXECUTABLE_TYPES = new Set(['', 'module', 'text/javascript', 'application/javascript']);
-const inlineScriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+// An end tag is "</script" followed by anything up to ">" (e.g. "</script >").
+const inlineScriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
+
+/** Applies a removing replace until nothing changes, so no fragment can survive. */
+function replaceUntilStable(text, re, fn) {
+  for (;;) {
+    const next = text.replace(re, fn);
+    if (next === text) return next;
+    text = next;
+  }
+}
 
 function externalizeInlineScripts(file, html) {
   let count = 0;
-  const out = html.replace(inlineScriptRe, (whole, attrs, body) => {
+  const out = replaceUntilStable(html, inlineScriptRe, (whole, attrs, body) => {
     if (/\bsrc\s*=/.test(attrs)) return whole;
     const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
     const type = typeMatch ? typeMatch[1].toLowerCase() : '';
@@ -185,10 +195,12 @@ function stripForeignMetadata(html) {
   const own = new URL(SITE_URL).host;
   const foreign = (text) =>
     [...text.matchAll(/https?:\/\/([^/"'\s<>]+)/g)].some(([, host]) => host !== own);
-  return html
-    .replace(/<script[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>\s*/gi, (m) =>
-      foreign(m) ? '' : m
-    )
+  const withoutLd = replaceUntilStable(
+    html,
+    /<script[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script\b[^>]*>\s*/gi,
+    (m) => (foreign(m) ? '' : m)
+  );
+  return withoutLd
     .replace(/<meta\s+(?:property|name)=["'](?:og|twitter):[^"']*["'][^>]*>\s*/gi, (m) => {
       const content = m.match(/content=["']([^"']*)["']/i)?.[1] ?? '';
       return /^https?:\/\//i.test(content) && foreign(content) ? '' : m;

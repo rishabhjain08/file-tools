@@ -36,9 +36,10 @@ if (OCR_LANGUAGES.includes(code)) {
 // BentoPDF's own language -> font table (src/js/config/font-mappings.ts).
 const mappings = fs.readFileSync(path.join(repoRoot, 'src/js/config/font-mappings.ts'), 'utf8');
 const langBlock = mappings.slice(mappings.indexOf('languageToFontFamily'), mappings.indexOf('fontFamilyToUrl'));
-const family = langBlock.match(new RegExp(`\\b${code}:\\s*'([^']+)'`))?.[1] || 'Noto Sans';
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const family = langBlock.match(new RegExp(`\\b${escapeRe(code)}:\\s*'([^']+)'`))?.[1] || 'Noto Sans';
 const urlBlock = mappings.slice(mappings.indexOf('fontFamilyToUrl'));
-const upstreamUrl = urlBlock.match(new RegExp(`'${family}':\\s*'([^']+)'`))?.[1];
+const upstreamUrl = urlBlock.match(new RegExp(`'${escapeRe(family)}':\\s*'([^']+)'`))?.[1];
 if (!upstreamUrl) throw new Error(`No font URL for "${family}" in font-mappings.ts`);
 const fontFile = upstreamUrl.split('/').pop();
 
@@ -61,6 +62,10 @@ if (!fontEntry) {
     /^https:\/\/rawcdn\.githack\.com\/([^/]+)\/([^/]+)\/([^/]+)\//,
     'https://raw.githubusercontent.com/$1/$2/$3/'
   );
+  // Only ever download from Google's pinned font repositories.
+  if (!/^https:\/\/raw\.githubusercontent\.com\/googlefonts\/noto-(fonts|cjk)\/[0-9a-f]{40}\//.test(rawUrl)) {
+    throw new Error(`Refusing to download a font from an unexpected address: ${rawUrl}`);
+  }
   console.log(`Downloading ${family} from ${rawUrl} ...`);
   const res = await fetch(rawUrl);
   if (!res.ok) throw new Error(`Font download failed: HTTP ${res.status}`);

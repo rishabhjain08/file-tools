@@ -56,6 +56,15 @@ function hostOf(url) {
 }
 
 // ------------------------------------------------------------------ HTML
+// An end tag is "</script" followed by anything up to ">" (e.g. "</script >").
+const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
+function withoutScripts(html) {
+  for (;;) {
+    const next = html.replace(SCRIPT_RE, '');
+    if (next === html) return next;
+    html = next;
+  }
+}
 const expectedCsp = metaPolicy();
 const FETCHING = {
   script: ['src'], img: ['src', 'srcset'], iframe: ['src'], frame: ['src'], embed: ['src'],
@@ -90,13 +99,13 @@ function scanHtml(file) {
     fail('csp-count', `${name}: needs exactly one CSP meta tag`);
   }
 
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(SCRIPT_RE)) {
     const a = attrs(`<script ${m[1]}>`);
     const type = (a.type || '').toLowerCase();
     const executable = ['', 'module', 'text/javascript', 'application/javascript'].includes(type);
     if (executable && !a.src && m[2].trim()) fail('inline-script', `${name}: inline <script> (needs 'unsafe-inline')`);
   }
-  if (/\son[a-z]+\s*=\s*["'][^"']*["']/i.test(html.replace(/<script[\s\S]*?<\/script>/gi, ''))) {
+  if (/\son[a-z]+\s*=\s*["'][^"']*["']/i.test(withoutScripts(html))) {
     // Inline event handlers are blocked by the CSP anyway; report so they get fixed.
     const handler = html.match(/<[^>]+\s(on[a-z]+)\s*=/i)?.[1];
     if (handler) fail('inline-handler', `${name}: inline event handler ${handler}= (blocked by CSP)`);
@@ -135,7 +144,7 @@ function scanHtml(file) {
     if (a.style && /url\(\s*['"]?(https?:)?\/\//i.test(a.style)) fail('external-load', `${name}: inline style loads an outside url()`);
   }
   // Structured data (JSON-LD) is metadata: it must name this site only.
-  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     for (const u of m[1].matchAll(/https?:\/\/[^"'\s]+/g)) {
       const host = hostOf(u[0]);
       if (host !== SITE_HOST && inventory.get(host) !== 'identifier') {
@@ -159,6 +168,10 @@ function scanText(file) {
     const host = m[1];
     const entry = (report.hosts[host] ??= { kind: inventory.get(host) || 'UNREVIEWED', files: [] });
     if (entry.files.length < 5 && !entry.files.includes(name)) entry.files.push(name);
+    if (entry.kind === 'UNREVIEWED' && (entry.context ??= []).length < 3) {
+      // Show the surrounding text so a reviewer can tell a comment from a fetch.
+      entry.context.push(text.slice(Math.max(0, m.index - 100), m.index + 80).replace(/\s+/g, ' '));
+    }
   }
 }
 
@@ -191,7 +204,11 @@ for (const file of walk(dist)) {
 scanServiceWorker();
 for (const [host, info] of Object.entries(report.hosts)) {
   if (info.kind === 'UNREVIEWED') {
-    fail('unreviewed-host', `${host} appears in ${info.files.join(', ')}; review it and add it to site/security/url-inventory.mjs`);
+    fail(
+      'unreviewed-host',
+      `${host} appears in ${info.files.join(', ')}; review it and add it to site/security/url-inventory.mjs\n` +
+        info.context.map((c) => `        context: …${c}…`).join('\n')
+    );
   }
 }
 

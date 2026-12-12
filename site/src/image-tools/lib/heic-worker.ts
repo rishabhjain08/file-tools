@@ -21,6 +21,10 @@ interface HeifImage {
 let libheif: { HeifDecoder: new () => { decode(data: Uint8Array): HeifImage[] } } | null = null;
 
 self.onmessage = async (event: MessageEvent<{ id: number; buffer: ArrayBuffer }>) => {
+  // A dedicated worker only hears from the page that started it (origin is
+  // empty or this site); accept nothing else and nothing but a decode job.
+  if (event.origin && event.origin !== self.location.origin) return;
+  if (typeof event.data?.id !== 'number' || !(event.data.buffer instanceof ArrayBuffer)) return;
   const { id, buffer } = event.data;
   try {
     libheif ??= libheifFactory();
