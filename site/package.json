@@ -1,0 +1,35 @@
+{
+  "name": "file-tools-site",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Privacy hardening, self-hosted assets, image tools and the network audit for the File Tools build of BentoPDF. Kept apart from BentoPDF's own package.json so upstream merges stay clean.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "postbuild-only": "node scripts/postbuild.mjs",
+    "audit": "playwright test --config tests/playwright.config.mjs --trace off",
+    "scan": "node scripts/static-scan.mjs",
+    "test:unit": "node --test tests/unit/",
+    "serve": "node tests/static-server.mjs ../dist 4173",
+    "check-tsa": "node scripts/check-tsa-cors.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bentopdf/gs-wasm": "0.1.1",
+    "@bentopdf/pymupdf-wasm": "0.11.16",
+    "@embedpdf/fonts-arabic": "1.0.0",
+    "@embedpdf/fonts-hebrew": "1.0.0",
+    "@embedpdf/fonts-jp": "1.0.0",
+    "@embedpdf/fonts-kr": "1.0.0",
+    "@embedpdf/fonts-latin": "1.0.0",
+    "@embedpdf/fonts-sc": "1.0.0",
+    "@embedpdf/fonts-tc": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/hin": "1.0.0",
+    "coherentpdf": "2.5.5",
+    "libheif-js": "1.23.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

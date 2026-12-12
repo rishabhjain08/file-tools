@@ -1,0 +1,124 @@
+// Single source of truth for the site's Content-Security-Policy and for the
+// short list of outside hosts the site may contact. The build injects this
+// policy into every HTML file (meta tag) and into the service worker (real
+// response header). The audit reads the same list, so nothing can be allowed
+// in one place and forgotten in another.
+//
+// Every exception to the baseline policy is listed in EXCEPTIONS below with
+// the reason it exists. PRIVACY-HARDENING.md repeats them for humans.
+
+/**
+ * Trusted RFC 3161 timestamp authorities (TSA), allowed ONLY for the
+ * "Timestamp PDF" tool and the timestamp option of "Digital Signature".
+ * Only a hash of the document is sent, never the file.
+ *
+ * A host is listed here only if the TSA check (site/scripts/check-tsa-cors.mjs,
+ * run in GitHub Actions) showed that it answers browsers over HTTPS with CORS.
+ * A TSA that fails the check cannot work from a browser without a proxy, so
+ * listing it would only widen the policy for nothing.
+ */
+export const ALLOWED_TSA_ORIGINS = [];
+
+/**
+ * Tools switched off with BentoPDF's own DISABLE_TOOLS build option, because
+ * they cannot work under this policy. Each group is a decision for the site
+ * owner; see PRIVACY-HARDENING.md. Remove ids here to switch a tool back on.
+ */
+export const DISABLED_TOOLS = [
+  {
+    why: 'LibreOffice WebAssembly engine runs eval() inside its worker, which needs script-src \'unsafe-eval\'.',
+    plain: 'Converting office documents needs a converter that runs code in a way this site\'s security rules do not allow.',
+    ids: [
+      'word-to-pdf', 'excel-to-pdf', 'powerpoint-to-pdf', 'odt-to-pdf', 'ods-to-pdf',
+      'odp-to-pdf', 'odg-to-pdf', 'rtf-to-pdf', 'pub-to-pdf', 'vsd-to-pdf',
+      'wpd-to-pdf', 'wps-to-pdf', 'pages-to-pdf',
+    ],
+  },
+  {
+    why: 'wasm-vips (TIFF encoder) is compiled with eval(), which needs script-src \'unsafe-eval\'.',
+    plain: 'Saving as TIFF needs an image engine that runs code in a way this site\'s security rules do not allow.',
+    ids: ['pdf-to-tiff'],
+  },
+  {
+    why: 'Needs an outside timestamp server; enabled only once a server passes the TSA check (see ALLOWED_TSA_ORIGINS).',
+    plain: 'Timestamping needs to contact an outside timestamp server, and none is switched on for this site.',
+    ids: ALLOWED_TSA_ORIGINS.length ? [] : ['timestamp-pdf'],
+  },
+  {
+    why: 'Lets a visitor point the site at outside servers for its engines; this build serves every engine itself.',
+    plain: 'This site already includes every engine it needs, so there is nothing to set up.',
+    ids: ['wasm-settings'],
+  },
+];
+
+export const disabledToolIds = () => DISABLED_TOOLS.flatMap((g) => g.ids);
+
+/** Plain-language reason shown on a switched-off tool's page. */
+export const disabledReason = (id) => DISABLED_TOOLS.find((g) => g.ids.includes(id))?.plain;
+
+const baseline = {
+  'default-src': ["'self'"],
+  // 'wasm-unsafe-eval' lets the browser compile WebAssembly (PDF engines,
+  // OCR, HEIC decoder). It does not allow eval() of JavaScript.
+  'script-src': ["'self'", "'wasm-unsafe-eval'"],
+  'worker-src': ["'self'", 'blob:'],
+  'connect-src': ["'self'", 'blob:', 'data:'],
+  'img-src': ["'self'", 'blob:', 'data:'],
+  'media-src': ["'self'", 'blob:', 'data:'],
+  'font-src': ["'self'", 'data:'],
+  'style-src': ["'self'", "'unsafe-inline'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'none'"],
+};
+
+export const EXCEPTIONS = [
+  {
+    directive: 'frame-src',
+    values: ["'self'", 'blob:'],
+    why: 'PDF previews and the bundled pdf.js viewers are shown in iframes, some of them loaded from blob: URLs created from the user\'s own file. Without blob: the previews stay blank. Only same-origin and local blob: frames are allowed.',
+  },
+  ...(ALLOWED_TSA_ORIGINS.length
+    ? [
+        {
+          directive: 'connect-src',
+          values: ALLOWED_TSA_ORIGINS,
+          why: 'Trusted timestamp servers for Digital Signature / Timestamp PDF (approved by the site owner). Only a document hash is sent.',
+        },
+      ]
+    : []),
+];
+
+function merged() {
+  const out = Object.fromEntries(
+    Object.entries(baseline).map(([k, v]) => [k, [...v]])
+  );
+  for (const { directive, values } of EXCEPTIONS) {
+    out[directive] = [...new Set([...(out[directive] || []), ...values])];
+  }
+  return out;
+}
+
+const serialize = (directives) =>
+  Object.entries(directives)
+    .map(([name, values]) => `${name} ${values.join(' ')}`)
+    .join('; ');
+
+/** Policy for the <meta http-equiv> tag. */
+export function metaPolicy() {
+  return serialize(merged());
+}
+
+/**
+ * Policy sent as a real header by the service worker. Headers can carry
+ * directives that a meta tag cannot: frame-ancestors stops other sites from
+ * framing this one (clickjacking).
+ */
+export function headerPolicy() {
+  return serialize({ ...merged(), 'frame-ancestors': ["'self'"] });
+}
+
+/** Outside origins the site is allowed to contact at runtime. */
+export function allowedExternalOrigins() {
+  return [...ALLOWED_TSA_ORIGINS];
+}

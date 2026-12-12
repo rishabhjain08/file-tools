@@ -45,27 +45,22 @@ export async function loadGsModule(): Promise<GhostscriptModule> {
       })
     );
   }
-  const jsText = await response.text();
-  const blob = new Blob([jsText], { type: 'application/javascript' });
-  const blobUrl = URL.createObjectURL(blob);
+  // File Tools: import gs.js from its own URL instead of re-wrapping it in a
+  // blob: URL, so the Content-Security-Policy need not allow blob: scripts.
+  // See PRIVACY-HARDENING.md.
+  const gsModule = await import(/* @vite-ignore */ gsJsUrl);
+  const ModuleFactory = gsModule.default;
 
-  try {
-    const gsModule = await import(/* @vite-ignore */ blobUrl);
-    const ModuleFactory = gsModule.default;
-
-    return (await ModuleFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith('.wasm')) {
-          return `${normalizedUrl}gs.wasm`;
-        }
-        return `${normalizedUrl}${path}`;
-      },
-      print: (text: string) => console.log('[GS]', text),
-      printErr: (text: string) => console.error('[GS Error]', text),
-    })) as GhostscriptModule;
-  } finally {
-    URL.revokeObjectURL(blobUrl);
-  }
+  return (await ModuleFactory({
+    locateFile: (path: string) => {
+      if (path.endsWith('.wasm')) {
+        return `${normalizedUrl}gs.wasm`;
+      }
+      return `${normalizedUrl}${path}`;
+    },
+    print: (text: string) => console.log('[GS]', text),
+    printErr: (text: string) => console.error('[GS Error]', text),
+  })) as GhostscriptModule;
 }
 
 export async function convertToPdfA(
