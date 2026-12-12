@@ -195,6 +195,14 @@ function stripForeignMetadata(html) {
     });
 }
 
+// Page titles say "... | BentoPDF"; this site is "File Tools". Only titles
+// change: credits in the page text (e.g. "BentoPDF's own engine") stay.
+function rebrandTitles(html) {
+  return html
+    .replace(/(<title[^>]*>)([\s\S]*?)(<\/title>)/i, (_, open, text, close) => open + text.replace(/BentoPDF/g, 'File Tools') + close)
+    .replace(/(<meta\s+(?:property|name)=["'](?:og:title|twitter:title|og:site_name|apple-mobile-web-app-title|application-name)["'][^>]*content=["'])([^"']*)/gi, (_, start, text) => start + text.replace(/BentoPDF/g, 'File Tools'));
+}
+
 function hardenHtml(guardName) {
   const files = walk(dist);
   let inlineMoved = 0;
@@ -203,7 +211,7 @@ function hardenHtml(guardName) {
     if (html.includes('http-equiv="Content-Security-Policy"')) {
       throw new Error(`${file} already has a CSP meta tag; refusing to add a second one`);
     }
-    html = stripForeignMetadata(html);
+    html = rebrandTitles(stripForeignMetadata(html));
     const ext = externalizeInlineScripts(file, html);
     inlineMoved += ext.count;
     html = injectHead(ext.html, `${base}${guardName}`);

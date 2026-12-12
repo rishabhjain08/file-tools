@@ -273,34 +273,23 @@ ${imageTools.map(card).join('\n')}
 </html>
 `;
 
-// ------------------------------------------------------- privacy & source
+// ------------------------------------------------------- information pages
+// Shared layout for the text pages: Privacy & licences, and the pages that
+// replace BentoPDF's own company pages (written to pages/replaces/, see
+// site/vite-plugin.ts). Keep the wording plain; no em or en dashes (BentoPDF's
+// SEO check rejects them).
 const SOURCE = 'https://github.com/rishabhjain08/file-tools';
-const privacy = `${head('Privacy and licences', 'How this site keeps your files on your device, and where to find its source code.')}
+const a = (href, text) => `<a class="text-indigo-300 underline" href="${href}"${href.startsWith('http') ? ' rel="noopener noreferrer"' : ''}>${text}</a>`;
+const sec = (heading, html) => `      <section class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">${heading}</h2>
+${html}
+      </section>`;
+const infoPage = (title, description, sections) => `${head(title, description)}
   <body class="antialiased bg-gray-900">
     {{> navbar }}
     <main class="container mx-auto px-4 py-8 md:py-12 max-w-3xl text-gray-300 space-y-6">
-      <h1 class="text-3xl font-bold text-white">Privacy and licences</h1>
-      <section class="space-y-2">
-        <h2 class="text-xl font-semibold text-white">Your files stay on your device</h2>
-        <p>Every tool on this site runs inside your web browser. Your files are never uploaded: the site has no server that could receive them.</p>
-        <p>This is enforced by your browser, not just promised. Every page carries a security policy that only allows the page to talk to this site itself, and a second safety layer (a service worker) refuses any request to anywhere else. An automated test checks this before every update is published.</p>
-        <p>There are no accounts, no cookies, no adverts and no analytics.</p>
-        <p>The one exception: the digital-signature timestamp option, if switched on, sends a fingerprint (a hash) of the document (never the document itself) to the timestamp server you choose.</p>
-      </section>
-      <section class="space-y-2">
-        <h2 class="text-xl font-semibold text-white">Pictures</h2>
-        <p>Pictures you save with the image tools are rebuilt from their pixels, so hidden details such as location (GPS), date and camera model are removed.</p>
-      </section>
-      <section class="space-y-2">
-        <h2 class="text-xl font-semibold text-white">Source code and licences</h2>
-        <p>This site is free software under the GNU Affero General Public License v3.0. It is based on <a class="text-indigo-300 underline" href="https://github.com/alam00000/bentopdf" rel="noopener noreferrer">BentoPDF</a>, with image tools that reuse code from <a class="text-indigo-300 underline" href="https://github.com/iib0011/omni-tools" rel="noopener noreferrer">OmniTools</a> (MIT).</p>
-        <ul class="list-disc pl-6 space-y-1">
-          <li><a class="text-indigo-300 underline" href="${SOURCE}" rel="noopener noreferrer">Source code of this site</a></li>
-          <li><a class="text-indigo-300 underline" href="${SOURCE}/blob/main/LICENSE" rel="noopener noreferrer">Licence (AGPL-3.0)</a></li>
-          <li><a class="text-indigo-300 underline" href="${SOURCE}/blob/main/THIRD-PARTY-NOTICES.md" rel="noopener noreferrer">Third-party notices</a></li>
-          <li><a class="text-indigo-300 underline" href="${SOURCE}/blob/main/PRIVACY-HARDENING.md" rel="noopener noreferrer">How the privacy protection works</a></li>
-        </ul>
-      </section>
+      <h1 class="text-3xl font-bold text-white">${title}</h1>
+${sections.join('\n')}
     </main>
     {{> footer }}
     <script type="module" src="/src/js/utils/lucide-init.ts"></script>
@@ -308,6 +297,74 @@ const privacy = `${head('Privacy and licences', 'How this site keeps your files 
   </body>
 </html>
 `;
+
+const filesStay = sec('Your files stay on your device', `        <p>Every tool on this site runs inside your web browser. Your files are never uploaded: the site has no server that could receive them.</p>
+        <p>This is enforced by your browser, not just promised. Every page carries a security policy that only allows the page to talk to this site itself, and a second safety layer (a service worker) refuses any request to anywhere else. An automated test checks this before every update is published.</p>
+        <p>There are no accounts, no cookies, no adverts and no analytics.</p>
+        <p>The one exception: the digital-signature timestamp option, if switched on, sends a fingerprint (a hash) of the document (never the document itself) to the timestamp server you choose.</p>`);
+const picturesSec = sec('Pictures', `        <p>Pictures you save with the image tools are rebuilt from their pixels, so hidden details such as location (GPS), date and camera model are removed.</p>`);
+const hostingSec = sec('Hosting', `        <p>The site is hosted on GitHub Pages. Like any web host, GitHub receives the usual information your browser sends when it loads a page, such as your IP address and which page you opened. It never receives your files. See ${a('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub\'s privacy statement')}.</p>`);
+const sourceSec = sec('Source code and licences', `        <p>This site is free software under the GNU Affero General Public License v3.0. It is based on ${a('https://github.com/alam00000/bentopdf', 'BentoPDF')}, with image tools that reuse code from ${a('https://github.com/iib0011/omni-tools', 'OmniTools')} (MIT).</p>
+        <ul class="list-disc pl-6 space-y-1">
+          <li>${a(SOURCE, 'Source code of this site')}</li>
+          <li>${a(`${SOURCE}/blob/main/LICENSE`, 'Licence (AGPL-3.0)')}</li>
+          <li>${a(`${SOURCE}/blob/main/THIRD-PARTY-NOTICES.md`, 'Third-party notices')}</li>
+          <li>${a(`${SOURCE}/blob/main/PRIVACY-HARDENING.md`, 'How the privacy protection works')}</li>
+        </ul>`);
+
+const privacy = infoPage(
+  'Privacy and licences',
+  'How this site keeps your files on your device, and where to find its source code.',
+  [filesStay, picturesSec, hostingSec, sourceSec]
+);
+
+// Pages that replace BentoPDF's own company pages of the same name.
+const replaces = {
+  about: infoPage('About File Tools', 'Free tools for PDFs and pictures that work entirely on your device.', [
+    sec('What this is', `        <p>File Tools is a free set of tools for everyday PDF and picture tasks: combining and splitting PDFs, making files smaller, turning photos into PDFs, resizing, converting and cropping pictures, and more.</p>
+        <p>Everything happens inside your web browser, on your own phone or computer. Your files are never sent anywhere.</p>`),
+    sec('Who made it', `        <p>File Tools is built on ${a('https://github.com/alam00000/bentopdf', 'BentoPDF')}, an open-source PDF toolkit, with image tools that reuse code from ${a('https://github.com/iib0011/omni-tools', 'OmniTools')}. This site is an independent copy with extra privacy protection; it is not run by the BentoPDF or OmniTools projects.</p>`),
+    sec('Learn more', `        <ul class="list-disc pl-6 space-y-1">
+          <li>${a('{{baseUrl}}privacy', 'Privacy policy')}</li>
+          <li>${a('{{baseUrl}}faq', 'Questions and answers')}</li>
+          <li>${a('{{baseUrl}}licensing', 'Licences and source code')}</li>
+        </ul>`),
+  ]),
+  contact: infoPage('Contact', 'How to report a problem with File Tools or suggest a tool.', [
+    sec('Report a problem or suggest a tool', `        <p>This site is run by the owner of its source code repository on GitHub. To report a problem or suggest something, open an issue there: ${a(`${SOURCE}/issues`, 'File Tools issues on GitHub')}.</p>
+        <p>Please never attach private files. The site never needs them, and an issue is public.</p>`),
+  ]),
+  faq: infoPage('Questions and answers', 'Common questions about File Tools.', [
+    sec('Is it free?', '        <p>Yes. There are no accounts, no limits and no adverts.</p>'),
+    sec('Are my files uploaded?', `        <p>No. Every tool runs inside your browser, and the site is technically unable to send your files anywhere. ${a('{{baseUrl}}privacy', 'How this works')}.</p>`),
+    sec('Does it work on my phone?', '        <p>Yes. The tools work in current versions of Chrome, Safari, Firefox and Edge on phones, tablets and computers. Very large files may be slow on older phones.</p>'),
+    sec('Does it work offline?', '        <p>You need an internet connection to open the site. Once a tool has loaded, the work itself happens on your device.</p>'),
+    sec('What happens to the location in my photos?', '        <p>Pictures you save with the image tools have hidden details such as location (GPS), date and camera model removed.</p>'),
+    sec('Which languages can the text recognition (OCR) read?', '        <p>English and Hindi.</p>'),
+    sec('Why is a tool switched off?', '        <p>A few tools would need either to contact another server or to run code in a way this site\'s security rules do not allow. They are switched off so the privacy promise always holds. The tool\'s page explains which reason applies.</p>'),
+  ]),
+  licensing: infoPage('Licences', 'Licences of File Tools and the software it is built on.', [sourceSec,
+    sec('Using the code', '        <p>You may use, copy and change this software under the terms of the AGPL-3.0. If you run a changed copy for others over a network, you must offer them its source code. No paid licence is sold here.</p>'),
+  ]),
+  privacy: infoPage('Privacy policy', 'How File Tools keeps your files on your device.', [filesStay, picturesSec, hostingSec,
+    sec('Questions', `        <p>See the ${a('{{baseUrl}}contact', 'contact page')}.</p>`),
+  ]),
+  terms: infoPage('Terms of use', 'The terms for using File Tools.', [
+    sec('Free to use, as is', '        <p>File Tools is free to use. It is provided as is, without any warranty, as set out in sections 15 and 16 of the GNU Affero General Public License v3.0. Keep a copy of your original files.</p>'),
+    sec('Your files', '        <p>Your files stay on your device and remain yours. You are responsible for having the right to change the files you use with the tools.</p>'),
+    sec('Changes', '        <p>The site may change or stop at any time. Its source code stays available under the AGPL-3.0.</p>'),
+  ]),
+  'hyper-compress': infoPage('PDF compression engine', 'The engine behind Make a PDF smaller.', [
+    sec('Hyper Compress', `        <p>${a('{{baseUrl}}compress-pdf', 'Make a PDF smaller')} uses Hyper Compress, an open-source PDF compression engine from the BentoPDF project (AGPL-3.0). It runs as WebAssembly inside your browser, so your PDFs never leave your device.</p>
+        <p>${a('https://github.com/alam00000/bentopdf-hyper-compress', 'Hyper Compress source code')}</p>`),
+  ]),
+  kura: infoPage('Page not available', 'This page is not part of File Tools.', [
+    sec('Not part of this site', `        <p>This page belonged to the project this site is built on. ${a('{{baseUrl}}', 'Go to the home page')}.</p>`),
+  ]),
+  advertise: infoPage('Page not available', 'This page is not part of File Tools.', [
+    sec('Not part of this site', `        <p>This site has no adverts. ${a('{{baseUrl}}', 'Go to the home page')}.</p>`),
+  ]),
+};
 
 // ------------------------------------------------------- switched-off tools
 // Written over each switched-off tool's page by site/vite-plugin.ts, which
@@ -336,5 +393,8 @@ fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'index.html'), home);
 fs.writeFileSync(path.join(outDir, 'privacy-and-source.html'), privacy);
 fs.writeFileSync(path.join(outDir, 'tool-unavailable.html'), unavailable);
+fs.rmSync(path.join(outDir, 'replaces'), { recursive: true, force: true });
+fs.mkdirSync(path.join(outDir, 'replaces'));
+for (const [name, html] of Object.entries(replaces)) fs.writeFileSync(path.join(outDir, 'replaces', `${name}.html`), html);
 for (const page of pages) fs.writeFileSync(path.join(outDir, `${page.file}.html`), toolPage(page));
-console.log(`wrote ${pages.length + 3} pages to ${path.relative(process.cwd(), outDir)}`);
+console.log(`wrote ${pages.length + 3 + Object.keys(replaces).length} pages to ${path.relative(process.cwd(), outDir)}`);

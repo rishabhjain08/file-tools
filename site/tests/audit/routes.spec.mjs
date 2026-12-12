@@ -1,7 +1,9 @@
 // Visits every page of the built site (PDF tools, image tools, info pages)
 // through extensionless URLs, exactly as GitHub Pages serves them, and checks
 // that each one loads, makes no outside request and causes no CSP violation.
-import { test, expect, allRoutes } from './guard.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, expect, allRoutes, DIST } from './guard.mjs';
 import { disabledToolIds } from '../../security/policy.mjs';
 
 const routes = allRoutes();
@@ -70,4 +72,23 @@ test('language versions of the home page and an image tool load cleanly', async 
       expect(response.status(), `/${route}`).toBe(200);
     }
   }
+});
+
+test("BentoPDF's company pages are replaced with this site's own", async ({ page, audit }) => {
+  const own = ['about', 'contact', 'faq', 'licensing', 'privacy', 'terms', 'hyper-compress', 'kura', 'advertise'];
+  for (const route of own) {
+    await audit.open(page, route);
+    await expect(page, `/${route} title`).toHaveTitle(/File Tools/);
+    const links = await page.locator('main a[href^="http"]').evaluateAll((as) => as.map((a) => a.href));
+    expect(links.filter((h) => /bentopdf\.com|polar\.sh|discord\.gg|x\.com|linkedin|reddit/.test(h)), `/${route} links`).toEqual([]);
+  }
+});
+
+test('no page title names BentoPDF', () => {
+  const offenders = allRoutes({ languages: true }).filter((route) => {
+    const file = path.join(DIST, route.endsWith('/') || route === '' ? `${route}index.html` : `${route}.html`);
+    const title = fs.readFileSync(file, 'utf8').match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+    return /BentoPDF/.test(title);
+  });
+  expect(offenders).toEqual([]);
 });

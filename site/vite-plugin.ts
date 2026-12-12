@@ -16,15 +16,19 @@ const enabled = () => process.env.FILE_TOOLS === 'true';
 
 export const SOURCE_URL = 'https://github.com/rishabhjain08/file-tools';
 
-/** Extra HTML entry points: the new home page and the image tools. */
+const replacesDir = path.join(pagesDir, 'replaces');
+const htmlIn = (dir: string) => fs.readdirSync(dir).filter((f) => f.endsWith('.html'));
+
+/**
+ * Extra HTML entry points: the new home page, the image tools, and the pages
+ * that replace BentoPDF's own company pages (About, Terms, ...).
+ */
 export function fileToolsInputs(): Record<string, string> {
   if (!enabled()) return {};
-  return Object.fromEntries(
-    fs
-      .readdirSync(pagesDir)
-      .filter((f) => f.endsWith('.html'))
-      .map((f) => [`ft-${f.replace(/\.html$/, '')}`, path.join(pagesDir, f)])
-  );
+  return Object.fromEntries([
+    ...htmlIn(pagesDir).map((f) => [`ft-${f.replace(/\.html$/, '')}`, path.join(pagesDir, f)]),
+    ...htmlIn(replacesDir).map((f) => [`ft-replace-${f.replace(/\.html$/, '')}`, path.join(replacesDir, f)]),
+  ]);
 }
 
 function footerLinks(base: string): string {
@@ -81,7 +85,10 @@ export function fileToolsPlugin(): Plugin {
       if (!enabled() || !options.dir) return;
       const outDir = options.dir;
       const ours = Object.keys(bundle).filter(
-        (f) => f.startsWith('site/pages/') && f.endsWith('.html')
+        (f) => /^site\/pages\/[^/]+\.html$/.test(f)
+      );
+      const replacements = Object.keys(bundle).filter(
+        (f) => /^site\/pages\/replaces\/[^/]+\.html$/.test(f)
       );
       // BentoPDF's tool grid becomes "All tools"; our home page becomes index.
       const upstreamIndex = path.join(outDir, 'index.html');
@@ -93,6 +100,11 @@ export function fileToolsPlugin(): Plugin {
         const to = path.join(outDir, path.basename(file));
         if (fs.existsSync(to)) throw new Error(`[file-tools] ${to} would overwrite a BentoPDF page`);
         fs.renameSync(from, to);
+      }
+      // BentoPDF's company pages (About, Contact, Terms, its product ads...)
+      // describe BentoPDF and its services; this site gets its own.
+      for (const file of replacements) {
+        fs.renameSync(path.join(outDir, file), path.join(outDir, path.basename(file)));
       }
       fs.rmSync(path.join(outDir, 'site'), { recursive: true, force: true });
 
