@@ -49,6 +49,10 @@ export const URL_INVENTORY = [
       'scripts.sil.org', 'rjwagner49.com', 'reactjs.org', 'nodejs.org', 'gitlab.freedesktop.org',
       'fontforge.org', 'fengyuanchen.github.io', 'drafts.csswg.org', 'developer.chrome.com',
       'bradyjoslin.com', 'www.brucelindbloom.com', 'www.coherentpdf.com',
+      // SheetJS (xlsx): a placeholder hyperlink cell in the template the library
+      // uses to write Apple Numbers files. It is text inside a file being built
+      // in memory, never requested.
+      'sheetjs.com',
     ],
   },
   {
