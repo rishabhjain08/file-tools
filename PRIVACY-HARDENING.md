@@ -14,9 +14,13 @@ and tested before every deploy:
 2. **A service worker** (`site/security/sw.js`), a second, independent layer.
    It refuses every request to another site from pages *and* from background
    workers, and re-serves the site's own files with real security headers.
-3. **Everything self-hosted.** The PDF engines, OCR and fonts that BentoPDF
+3. **The network lock** (Chrome's `Connection-Allowlist`, Chrome and Edge
+   152+), sent by the service worker with every page and worker. The browser
+   itself then refuses connections to anything not listed, including the
+   routes CSP cannot cover: links, pop-ups, page navigation and WebRTC.
+4. **Everything self-hosted.** The PDF engines, OCR and fonts that BentoPDF
    normally downloads from CDNs are built into the site from pinned packages.
-4. **An automated audit** (`site/tests/audit/`) runs real jobs (merge, split,
+5. **An automated audit** (`site/tests/audit/`) runs real jobs (merge, split,
    compress, OCR, resize, convert, …) in a real browser. It fails on any
    request to another site or any policy violation. A static scan checks
    every built file. **The deploy job only runs if both pass.**
@@ -62,7 +66,8 @@ Update this table whenever you pull an update (see [Updating](#updating-from-ups
   - removes files meant for other hosts.
 - `site/security/`:
   - `policy.mjs`: **the single source of the policy**, its exceptions, the switched-off tools and the allowed timestamp servers;
-  - `sw.js`, `guard.js`: the service worker and the page guard;
+  - `sw.js`, `guard.js`: the service worker (with the network lock) and the page guard;
+  - `link-targets.mjs`: builds the network lock, including the exact outside links the pages show;
   - `url-inventory.mjs`: the reviewed list of every outside address mentioned in the code;
   - `tsa-relay.mjs`: the timestamp relay's address (empty means Timestamp PDF stays off).
 - `site/relay/`: the timestamp relay, a Cloudflare Worker, with its pinned deploy
@@ -143,6 +148,74 @@ so the service worker adds them: the coi-serviceworker technique,
 re-implemented in the same worker that blocks outside requests. On a first
 visit, the page loads once without the worker, then reloads itself once under
 it. The audit checks that `crossOriginIsolated` is true.
+
+### The network lock (Connection-Allowlist)
+
+**Why.** A Content-Security-Policy cannot stop every way out of a page. In
+Chromium 158, tested with this site's exact policy, a script could still send
+data by opening a pop-up, moving the page to another site, following a link it
+clicks itself, or opening a WebRTC connection (a STUN or TURN server address and
+username can carry data). Chrome ignores CSP's proposed `webrtc` directive. The
+service worker cannot see any of these either, since they leave its scope or
+are not HTTP.
+
+**What.** Chrome 152 added
+[Connection Allowlists](https://developer.chrome.com/blog/connection-allowlist-announcement):
+a `Connection-Allowlist` response header listing the only places a document or
+worker may connect to. The browser enforces it at the network layer for every
+route: fetch, subresources, beacons, pings, page and frame navigation, pop-ups,
+preconnect, WebSocket, WebTransport and WebRTC. Redirects and WebRTC are blocked
+unless the header allows them; this site allows neither.
+
+GitHub Pages cannot send headers, so the service worker adds it, like the CSP
+header, to every page and worker script it serves:
+
+- every page and worker: `response-origin` (this site) plus the exact
+  addresses of the links to other sites that the built pages show (source
+  code, licences, upstream projects, GitHub's privacy statement), each with an
+  empty query string, so following one cannot carry data. The build collects
+  them (`site/security/link-targets.mjs`); every host must be reviewed in
+  `LINK_HOSTS`. Fetches and form posts to them stay blocked by the CSP;
+- Timestamp PDF and the workflow builder (`RELAY_PAGES` in
+  `site/security/policy.mjs`): the same, plus the relay origin.
+
+Any other outside link would end on the browser's error page, so the page
+guard catches a click on one and shows its address to copy instead.
+
+The lock applies before the service worker sees a request, so a page cannot use
+the worker to get around it. The worker also forwards a request to the relay
+only when it comes from one of those pages.
+
+**First visit and older workers.** The page guard (`guard.js`) holds back every
+file a visitor chooses, drops or pastes until the service worker serving the
+page confirms it applies the lock (a message round trip, normally a fraction of
+a second; on a first visit, the one automatic reload). The result is recorded
+as `<html data-file-tools-protection="locked">`. If no service worker can run
+(some private modes), the page records `reduced`, still works under the meta
+policy, and shows a note saying the full protection is off.
+
+**Other browsers.** Firefox and Safari ignore the header (Mozilla's position is
+positive, so it should start working there without changes). They keep the CSP
+and service worker, but pop-ups, navigation and WebRTC are not covered. The
+guard shows those browsers a short note with a link to the privacy page.
+
+**What it does not cover.** The header is sent by the site, so it protects
+against harmful code *inside* an honest build (a compromised library, a bug, a
+crafted file exploiting a viewer). It cannot protect against a tampered deploy:
+whoever can publish the site can publish it without the lock. Only something
+the site does not control, such as a browser extension that adds the rules
+itself, could cover that. Tests during the design showed such an extension can
+(network rules plus a policy inserted before page scripts), but it is not part
+of this site.
+
+**Tests.** `site/tests/audit/network-lock.spec.mjs` runs 14 attacks against a
+local "outside" HTTP server and TCP and UDP listeners, from an ordinary page and
+from Timestamp PDF, and requires that nothing arrives. It also checks the header
+value, that a shown link (the source code) opens, and that the same link with
+data added, or any other outside link, does not. A control test turns the service worker off and requires that pop-ups,
+navigation, link clicks and WebRTC *do* arrive, which shows the attacks are real.
+Other tests check that files are held back until the lock is confirmed and that
+the notes appear when they should.
 
 ---
 
@@ -348,9 +421,12 @@ and in workers through the console. It covers:
   tools, rotate, crop;
 - **blocking:** a page script and a background worker each try to send data
   to another site and are stopped. The service worker's headers are checked.
+- **network lock:** see "The network lock" above (14 attacks, a control run,
+  the file hold and the browser notes);
 - **timestamp relay** (when configured): Timestamp PDF works through a local
   copy of the relay, and every request it sends is a valid timestamp request
-  of at most 256 bytes. Data sent to the relay any other way (fetch, beacon,
+  of at most 256 bytes. From an ordinary page nothing reaches the relay at all.
+  From Timestamp PDF, data sent to the relay any other way (fetch, beacon,
   image, worker) is stopped by the service worker or refused by the relay, and
   nothing reaches a timestamp authority. The relay's own unit tests
   (`site/tests/relay/`) run before the build.
@@ -428,8 +504,9 @@ above instead.
 Anything that sends data over the internet must say so clearly on its own
 page before anything is sent: what, through which service, to whom, and what
 they see. It must also be named on related pages, in the FAQ and on the
-privacy page, and be covered by an audit test. Otherwise it stays switched
-off. The full project rules, including this one, are in `CLAUDE.md`.
+privacy page, and be covered by an audit test. Only the pages that need it
+may list the outside address in the network lock (`RELAY_PAGES` in
+`site/security/policy.mjs`). Otherwise it stays switched off. The full project rules, including this one, are in `CLAUDE.md`.
 
 ---
 
@@ -464,9 +541,17 @@ off. The full project rules, including this one, are in `CLAUDE.md`.
 
 ## Remaining risks
 
-- **A meta CSP cannot stop a person clicking a link.** Visible links to other
-  sites are listed by the scan. Following one opens another site; it does not
-  send files.
+- **A tampered deploy.** Every protection here is sent by the site itself, so
+  whoever can publish the site (its GitHub account, the workflow, GitHub
+  Pages) can publish a version without them. No website can rule that out
+  about itself. See "The network lock" for what could.
+- **Browsers without the network lock** (Firefox, Safari, Chromium before 152)
+  are not protected against pop-ups, page navigation and WebRTC. They are told
+  so on the page.
+- **Links to other sites.** With the network lock, only the exact links the
+  pages show can open (with no added data); any other outside link shows its
+  address instead of opening. Visible links are listed and reviewed by the
+  scan.
 - **Anyone with push access to this repository can change the policy**, the
   service worker or the workflow, and so the next deploy. Branch protection
   with a required audit makes such a change visible in a pull request, but
@@ -478,9 +563,7 @@ off. The full project rules, including this one, are in `CLAUDE.md`.
   workflow enforces this for `main`. A deploy started any other way (for
   example, changing Pages to deploy from a branch) would skip it.
 - **First visit:** until the service worker is installed (one automatic
-  reload), only the meta policy protects the page. It still blocks outside
-  connections, but `frame-ancestors` (anti-embedding) and worker coverage
-  start with the reload.
+  reload), only the meta policy protects the page, and no tool accepts a file.
 - **The audit covers specific jobs**, not every option of 100+ tools. The
   policy and service worker apply to everything; the audit proves they hold
   for the tested jobs.

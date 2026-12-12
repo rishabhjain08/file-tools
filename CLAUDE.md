@@ -20,7 +20,13 @@ feature that sends anything over the internet, now or in future, must:
    internet?") and the privacy page.
 3. **Have an audit test that fails if a notice goes missing.** See
    `site/tests/audit/relay.spec.mjs`.
-4. **Be documented in `PRIVACY-HARDENING.md`:** what is sent, why, and the risks.
+4. **Be let through the network lock only on the pages that need it.** Every
+   page sends Chrome's `Connection-Allowlist` (via the service worker), which
+   lists only this site and the exact outside links the pages show. Add an
+   outside address for a feature to `RELAY_PAGES` / the lock in
+   `site/security/policy.mjs` and `site/security/link-targets.mjs`, for its
+   pages only, and extend `site/tests/audit/network-lock.spec.mjs`.
+5. **Be documented in `PRIVACY-HARDENING.md`:** what is sent, why, and the risks.
 
 A feature that cannot meet these stays switched off (`DISABLED_TOOLS` in
 `site/security/policy.mjs`).

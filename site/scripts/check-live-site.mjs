@@ -10,6 +10,7 @@
 // Writes a table to GITHUB_STEP_SUMMARY when run in GitHub Actions.
 import fs from 'node:fs';
 import { metaPolicy, allowedExternalOrigins } from '../security/policy.mjs';
+import { lockProblems } from '../security/link-targets.mjs';
 
 const args = process.argv.slice(2);
 const structureOnly = args.includes('--structure-only');
@@ -63,11 +64,23 @@ for (const page of PAGES) {
 }
 
 const sw = await get('sw.js');
+/** The NETWORK_LOCK value in a published service worker, or null. */
+function readLock(text) {
+  const m = text.match(/const NETWORK_LOCK = (\{[^\n]*\});/);
+  try {
+    return m ? JSON.parse(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
 const swOk =
   sw.status === 200 &&
   sw.text.includes('File Tools service worker') &&
-  (structureOnly || sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`));
-check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? (structureOnly ? 'File Tools service worker' : 'File Tools service worker, same allow-list as this repository') : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
+  (structureOnly ||
+    (sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`) &&
+      lockProblems(readLock(sw.text)).length === 0 &&
+      sw.text.includes("headers.set('Connection-Allowlist'")));
+check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? (structureOnly ? 'File Tools service worker' : 'File Tools service worker, same allow-list and network lock as this repository') : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
 
 const md = [
   `### Live site check${structureOnly ? ' (structure only)' : ''}: ${base.href}`,

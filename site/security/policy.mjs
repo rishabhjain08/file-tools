@@ -137,3 +137,24 @@ export function headerPolicy() {
 export function allowedExternalOrigins() {
   return [...ALLOWED_TSA_ORIGINS, ...(TSA_RELAY_ORIGIN ? [TSA_RELAY_ORIGIN] : [])];
 }
+
+/**
+ * Network lock (Chrome's Connection-Allowlist, Chrome/Edge 152 and later).
+ *
+ * The service worker sends this header with every page and worker it serves.
+ * The browser then refuses every connection the page or worker tries to open
+ * to an address not on the list, by any route: requests, links, pop-ups,
+ * page navigation, preconnect and WebRTC (which the Content-Security-Policy
+ * above cannot cover). Redirects and WebRTC stay blocked (the defaults).
+ *
+ * Every page may reach only this site, plus the exact addresses of the links
+ * to other sites that the pages show (no query string, so a link carries no
+ * data; see link-targets.mjs). Only the pages that timestamp a PDF
+ * (RELAY_PAGES: Timestamp PDF and the workflow builder, which has a timestamp
+ * step) may also reach the outside origins above, and each of them
+ * shows a notice before anything is sent (see CLAUDE.md).
+ */
+export const RELAY_PAGES = timestampingOn ? ['timestamp-pdf', 'pdf-workflow'] : [];
+
+// The lock values themselves are built in link-targets.mjs, because they also
+// allow the exact outside links the built pages show.

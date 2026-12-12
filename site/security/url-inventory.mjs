@@ -58,6 +58,11 @@ export const URL_INVENTORY = [
     ],
   },
   {
+    kind: 'link',
+    why: 'Exact addresses of the links to other sites that the pages show (LINK_HOSTS below). The build copies them into the network lock (sw.js) and the page guard so that exactly these links can open; see site/security/link-targets.mjs. github.com and support.mozilla.org are also listed above.',
+    hosts: ['docs.github.com'],
+  },
+  {
     kind: 'dormant',
     why: 'Default download locations in BentoPDF and its libraries that this build replaces with copies served from this site (VITE_WASM_*, VITE_TESSERACT_*, font settings), or code that only runs on bentopdf.com. If any of these were ever reached, the CSP and service worker would block it and the audit would fail.',
     hosts: [
