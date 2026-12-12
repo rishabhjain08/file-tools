@@ -220,6 +220,36 @@ function hardenHtml(guardName) {
   log(`added CSP + guard to ${files.length} HTML files; moved ${inlineMoved} inline script(s) to files`);
 }
 
+// ---------------------------------------------------------------- 4b. brand
+// File Tools' own logo and app manifest instead of BentoPDF's (whose
+// manifest also starts at "/", not at this site's base path).
+function installBrand() {
+  const brand = path.join(siteDir, 'assets/brand');
+  const images = path.join(dist, 'images');
+  copy(path.join(brand, 'logo.svg'), path.join(images, 'favicon.svg'));
+  copy(path.join(brand, 'logo-no-bg.svg'), path.join(images, 'favicon-no-bg.svg'));
+  for (const f of ['favicon.png', 'favicon-192x192.png', 'favicon-512x512.png', 'apple-touch-icon.png']) {
+    copy(path.join(brand, f), path.join(images, f));
+  }
+  copy(path.join(brand, 'favicon.ico'), path.join(dist, 'favicon.ico'));
+  const manifest = {
+    name: 'File Tools',
+    short_name: 'File Tools',
+    description: 'Free, private tools for PDFs and pictures. Your files never leave your device.',
+    start_url: base,
+    scope: base,
+    display: 'standalone',
+    background_color: '#111827',
+    theme_color: '#4f46e5',
+    icons: [
+      { src: `${base}images/favicon-192x192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: `${base}images/favicon-512x512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ],
+  };
+  fs.writeFileSync(path.join(dist, 'site.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`);
+  log('installed File Tools logo, icons and app manifest');
+}
+
 // ------------------------------------------------------------- 5. clean-up
 function removeOtherHostFiles() {
   for (const f of ['_headers', 'blog', '.well-known/funding-manifest-urls']) {
@@ -234,4 +264,5 @@ removeOtherHostFiles();
 copyAssets();
 const guardName = installServiceWorker();
 hardenHtml(guardName);
+installBrand();
 log('done');

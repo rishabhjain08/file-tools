@@ -1,3 +1,13 @@
+# File Tools (this site)
+
+Report security or privacy problems with https://rishabhjain08.github.io/file-tools/
+privately at https://github.com/rishabhjain08/file-tools/security/advisories/new
+(Security tab, "Report a vulnerability"). Please never attach private files.
+Problems in BentoPDF's own code can also be reported to BentoPDF, as below.
+How the site's protection works: [PRIVACY-HARDENING.md](PRIVACY-HARDENING.md).
+
+---
+
 # Reporting a Vulnerability
 
 Report them privately at https://github.com/alam00000/bentopdf/security/advisories/new (Security tab, "Report a vulnerability"). Include the affected version, steps to reproduce, and the impact.

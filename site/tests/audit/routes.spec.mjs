@@ -92,3 +92,12 @@ test('no page title names BentoPDF', () => {
   });
   expect(offenders).toEqual([]);
 });
+
+test("the site uses File Tools' own logo and app manifest", async ({ page, audit }) => {
+  await audit.open(page, '');
+  const manifest = await page.evaluate(async (u) => (await fetch(u)).json(), audit.url('site.webmanifest'));
+  expect(manifest).toMatchObject({ name: 'File Tools', start_url: '/file-tools/', scope: '/file-tools/' });
+  const logo = await page.evaluate(async (u) => (await fetch(u)).text(), audit.url('images/favicon.svg'));
+  expect(logo).toBe(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../assets/brand/logo.svg'), 'utf8'));
+  await expect(page.locator('#nav-logo')).toHaveAttribute('src', /images\/favicon-no-bg\.svg$/);
+});

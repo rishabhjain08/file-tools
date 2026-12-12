@@ -83,15 +83,4 @@ export const LINK_HOSTS = [
   { host: 'github.com', why: 'Source code (AGPL), BentoPDF and OmniTools projects, licences.' },
   { host: 'docs.github.com', why: "GitHub's privacy statement (Privacy page: the site is hosted on GitHub Pages)." },
   { host: 'support.mozilla.org', why: 'Help link inside the bundled pdf.js viewer.' },
-  // BentoPDF's own pages that still ship (About, Contact, Licensing and its
-  // Hyper Compress / Kura product pages). Open question for the site owner:
-  // keep, or replace with this site's own pages. See PRIVACY-HARDENING.md.
-  { host: 'www.bentopdf.com', why: 'BentoPDF documentation links (About page).' },
-  { host: 'hyper.bentopdf.com', why: 'BentoPDF Hyper Compress product page.' },
-  { host: 'kura.bentopdf.com', why: 'BentoPDF Kura product page.' },
-  { host: 'buy.polar.sh', why: 'BentoPDF commercial licence checkout (Licensing, Hyper Compress, Kura pages).' },
-  { host: 'discord.gg', why: 'BentoPDF community chat (Contact page).' },
-  { host: 'www.linkedin.com', why: 'BentoPDF author profile (About page).' },
-  { host: 'x.com', why: 'BentoPDF author profile (About page).' },
-  { host: 'www.reddit.com', why: 'Press mentions of BentoPDF (About page).' },
 ];
