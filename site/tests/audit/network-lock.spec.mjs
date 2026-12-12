@@ -108,18 +108,25 @@ const UNCOVERED_BY_CSP = [
   'WebRTC from a new frame',
 ];
 
-async function attack(context, server, outside, route, name) {
+/**
+ * Runs one attack in a fresh page and returns what reached the outside
+ * listeners. A tab that crashes (some Chrome versions crash a page whose
+ * WebRTC connection the lock refuses) sends nothing more, so it is recorded
+ * in `crashes` and judged, like every attack, by what arrived.
+ */
+async function attack(context, server, outside, route, name, crashes = []) {
   const page = await context.newPage();
+  page.on('crash', () => crashes.push(name));
   outside.hits.length = 0;
   await page.goto(`${server.url}${route}`, { waitUntil: 'load' });
   try {
     await page.evaluate(ATTACKS[name](outside));
   } catch {
-    // The page may already be navigating away; what counts is what got out.
+    // The page may be navigating away or have crashed; what counts is what got out.
   }
-  await page.waitForTimeout(2500);
+  await new Promise((resolve) => setTimeout(resolve, 2500));
   const hits = [...new Set(outside.hits)];
-  for (const p of context.pages()) await p.close();
+  for (const p of context.pages()) await p.close().catch(() => {});
   return hits;
 }
 
@@ -153,9 +160,14 @@ for (const route of ['merge-pdf', ...RELAY_PAGES.slice(0, 1)]) {
     await first.close();
 
     const leaks = {};
+    const crashes = [];
     for (const name of Object.keys(ATTACKS)) {
-      const hits = await attack(context, server, outside, route, name);
+      const hits = await attack(context, server, outside, route, name, crashes);
       if (hits.length) leaks[name] = hits;
+    }
+    if (crashes.length) {
+      test.info().annotations.push({ type: 'tab crashed (nothing sent)', description: crashes.join(', ') });
+      console.log(`[network-lock] ${route}: tab crashed during: ${crashes.join(', ')}`);
     }
     expect(leaks).toEqual({});
     await context.close();
