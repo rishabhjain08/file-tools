@@ -10,7 +10,7 @@
 //
 // Fill in the address that .github/workflows/deploy-relay.yml prints after it
 // deploys the worker, e.g. 'https://file-tools-tsa-relay.<name>.workers.dev'.
-export const TSA_RELAY_URL = '';
+export const TSA_RELAY_URL = 'https://file-tools-tsa-relay.poarish.workers.dev';
 
 export { TSA_URLS } from '../relay/tsa-relay.mjs';
 

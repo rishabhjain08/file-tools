@@ -1,3 +1,7 @@
+# FALLBACK ONLY. The relay is normally deployed by Cloudflare's own GitHub
+# integration, with no token to manage (see PRIVACY-HARDENING.md, "Timestamp
+# PDF and the relay"). Use this only if that integration is removed.
+#
 # Deploys the File Tools timestamp relay (site/relay/tsa-relay.mjs) to the
 # site owner's Cloudflare account, then checks it from the outside.
 #
@@ -5,8 +9,8 @@
 #   CLOUDFLARE_API_TOKEN   a token made from Cloudflare's "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  the account's ID (Cloudflare dashboard, Workers & Pages, right column)
 #
-# After the first deploy, copy the address from the run summary into
-# TSA_RELAY_URL in site/security/tsa-relay.mjs. That switches Timestamp PDF on.
+# If the relay's address changes, put the address from the run summary into
+# TSA_RELAY_URL in site/security/tsa-relay.mjs.
 name: Deploy timestamp relay (File Tools)
 
 on:

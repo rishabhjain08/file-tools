@@ -337,6 +337,7 @@ const replaces = {
   faq: infoPage('Questions and answers', 'Common questions about File Tools.', [
     sec('Is it free?', '        <p>Yes. There are no accounts, no limits and no adverts.</p>'),
     sec('Are my files uploaded?', `        <p>No. Every tool runs inside your browser, and the site is technically unable to send your files anywhere. ${a('{{baseUrl}}privacy', 'How this works')}.</p>`),
+    sec('Does any tool send anything over the internet?', `        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' relay on Cloudflare to the timestamp authority you choose, such as DigiCert. They see the fingerprint, your IP address and the time. The tool's page says this before you start. Signing a PDF, including with a digital certificate, sends nothing. ${a('{{baseUrl}}privacy', 'How this works')}.</p>`),
     sec('Does it work on my phone?', '        <p>Yes. The tools work in current versions of Chrome, Safari, Firefox and Edge on phones, tablets and computers. Very large files may be slow on older phones.</p>'),
     sec('Does it work offline?', '        <p>You need an internet connection to open the site. Once a tool has loaded, the work itself happens on your device.</p>'),
     sec('What happens to the location in my photos?', '        <p>Pictures you save with the image tools have hidden details such as location (GPS), date and camera model removed.</p>'),
