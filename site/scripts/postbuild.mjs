@@ -17,7 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { metaPolicy, headerPolicy, allowedExternalOrigins } from '../security/policy.mjs';
+import { metaPolicy, headerPolicy, allowedExternalOrigins, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { TSA_URLS } from '../security/tsa-relay.mjs';
+import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
 import { OCR_LANGUAGES, OCR_FONTS, EDITOR_FONTS } from '../assets/manifest.mjs';
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,7 +119,15 @@ function installServiceWorker() {
   const template = fs.readFileSync(path.join(siteDir, 'security/sw.js'), 'utf8');
   const sw = template
     .replace('__HEADER_CSP__', JSON.stringify(headerPolicy()))
-    .replace('__ALLOWED_EXTERNAL_ORIGINS__', JSON.stringify(allowedExternalOrigins()));
+    .replace('__ALLOWED_EXTERNAL_ORIGINS__', JSON.stringify(allowedExternalOrigins()))
+    .replace(
+      '__TSA_RELAY__',
+      JSON.stringify(
+        TSA_RELAY_ORIGIN
+          ? { origin: TSA_RELAY_ORIGIN, targets: TSA_URLS, maxBytes: MAX_REQUEST_BYTES }
+          : null
+      )
+    );
   if (sw.includes('__')) {
     const left = sw.match(/__[A-Z_]+__/g);
     if (left) throw new Error(`unfilled placeholder in sw.js: ${left.join(', ')}`);

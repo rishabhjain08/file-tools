@@ -1,0 +1,85 @@
+# Deploys the File Tools timestamp relay (site/relay/tsa-relay.mjs) to the
+# site owner's Cloudflare account, then checks it from the outside.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   a token made from Cloudflare's "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  the account's ID (Cloudflare dashboard, Workers & Pages, right column)
+#
+# After the first deploy, copy the address from the run summary into
+# TSA_RELAY_URL in site/security/tsa-relay.mjs. That switches Timestamp PDF on.
+name: Deploy timestamp relay (File Tools)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tsa-relay
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, deploy and check the relay
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Install (exact versions from the lockfiles)
+        env:
+          HUSKY: 0
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix site/relay
+
+      - name: Relay unit tests
+        run: node --test site/tests/relay/tsa-relay.test.mjs
+
+      - name: Check the Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets first (see the top of this workflow file)."
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Workers
+        id: deploy
+        working-directory: site/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://file-tools-tsa-relay\.[a-z0-9-]+\.workers\.dev' deploy.log | head -n 1)
+          if [ -z "$url" ]; then
+            echo "::error::Could not find the relay's address in the deploy output."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Check the deployed relay
+        env:
+          RELAY_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          node site/scripts/check-relay.mjs "$RELAY_URL"
+          {
+            echo ""
+            echo "**Relay address:** \`$RELAY_URL\`"
+            echo ""
+            echo "To switch Timestamp PDF on, set \`TSA_RELAY_URL\` in \`site/security/tsa-relay.mjs\` to this address."
+          } >> "$GITHUB_STEP_SUMMARY"

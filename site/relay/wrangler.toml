@@ -1,0 +1,15 @@
+# File Tools timestamp relay. Deployed by .github/workflows/deploy-relay.yml.
+# See tsa-relay.mjs for exactly what it accepts.
+name = "file-tools-tsa-relay"
+main = "tsa-relay.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# Keep nothing: no request logs, no traces, no Logpush.
+[observability]
+enabled = false
+
+[vars]
+# Only pages from this origin may use the relay (comma-separated).
+ALLOWED_ORIGINS = "https://rishabhjain08.github.io"

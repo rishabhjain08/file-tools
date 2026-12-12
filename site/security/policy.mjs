@@ -7,6 +7,8 @@
 // Every exception to the baseline policy is listed in EXCEPTIONS below with
 // the reason it exists. PRIVACY-HARDENING.md repeats them for humans.
 
+import { relayOrigin } from './tsa-relay.mjs';
+
 /**
  * Trusted RFC 3161 timestamp authorities (TSA), allowed ONLY for the
  * "Timestamp PDF" tool and the timestamp option of "Digital Signature".
@@ -18,6 +20,10 @@
  * listing it would only widen the policy for nothing.
  */
 export const ALLOWED_TSA_ORIGINS = [];
+
+/** The site's own timestamp relay (site/security/tsa-relay.mjs), or ''. */
+export const TSA_RELAY_ORIGIN = relayOrigin();
+const timestampingOn = ALLOWED_TSA_ORIGINS.length > 0 || TSA_RELAY_ORIGIN !== '';
 
 /**
  * Tools switched off with BentoPDF's own DISABLE_TOOLS build option, because
@@ -40,9 +46,9 @@ export const DISABLED_TOOLS = [
     ids: ['pdf-to-tiff'],
   },
   {
-    why: 'Needs an outside timestamp server; enabled only once a server passes the TSA check (see ALLOWED_TSA_ORIGINS).',
+    why: 'Needs an outside timestamp server; enabled only when the site\'s timestamp relay is configured (TSA_RELAY_URL) or a server passes the TSA check (ALLOWED_TSA_ORIGINS).',
     plain: 'Timestamping needs to contact an outside timestamp server, and none is switched on for this site.',
-    ids: ALLOWED_TSA_ORIGINS.length ? [] : ['timestamp-pdf'],
+    ids: timestampingOn ? [] : ['timestamp-pdf'],
   },
   {
     why: 'Lets a visitor point the site at outside servers for its engines; this build serves every engine itself.',
@@ -87,6 +93,15 @@ export const EXCEPTIONS = [
         },
       ]
     : []),
+  ...(TSA_RELAY_ORIGIN
+    ? [
+        {
+          directive: 'connect-src',
+          values: [TSA_RELAY_ORIGIN],
+          why: 'This site\'s own timestamp relay, for Timestamp PDF. It accepts only a small RFC 3161 request (a fingerprint of the signature, never the file) and forwards it only to a fixed list of timestamp authorities.',
+        },
+      ]
+    : []),
 ];
 
 function merged() {
@@ -120,5 +135,5 @@ export function headerPolicy() {
 
 /** Outside origins the site is allowed to contact at runtime. */
 export function allowedExternalOrigins() {
-  return [...ALLOWED_TSA_ORIGINS];
+  return [...ALLOWED_TSA_ORIGINS, ...(TSA_RELAY_ORIGIN ? [TSA_RELAY_ORIGIN] : [])];
 }

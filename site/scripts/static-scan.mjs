@@ -19,7 +19,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allowedExternalOrigins, metaPolicy } from '../security/policy.mjs';
+import { allowedExternalOrigins, metaPolicy, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { TSA_URLS } from '../security/tsa-relay.mjs';
+import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
 import { LINK_HOSTS, URL_INVENTORY } from '../security/url-inventory.mjs';
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -186,6 +188,12 @@ function scanServiceWorker() {
   if (JSON.stringify(listed) !== JSON.stringify(allowedExternalOrigins())) {
     fail('service-worker', `sw.js allows ${m[1]}, policy allows ${JSON.stringify(allowedExternalOrigins())}`);
   }
+  const relay = text.match(/const TSA_RELAY = (null|\{[^\n]*\});/);
+  const expectedRelay = TSA_RELAY_ORIGIN
+    ? JSON.stringify({ origin: TSA_RELAY_ORIGIN, targets: TSA_URLS, maxBytes: MAX_REQUEST_BYTES })
+    : 'null';
+  if (!relay) fail('service-worker', 'sw.js has no TSA_RELAY setting');
+  else if (relay[1] !== expectedRelay) fail('service-worker', `sw.js relay setting ${relay[1]} differs from ${expectedRelay}`);
   if (/__[A-Z_]+__/.test(text)) fail('service-worker', 'sw.js has an unfilled placeholder');
   if (fs.existsSync(path.join(dist, '_headers'))) fail('service-worker', 'dist/_headers should not ship');
 }

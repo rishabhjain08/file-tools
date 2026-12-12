@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { OCR_LANGUAGES } from '../assets/manifest.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { disabledToolIds } from '../security/policy.mjs';
+import { disabledToolIds, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(siteDir, '..');
@@ -48,8 +48,9 @@ const env = {
   VITE_EMBEDPDF_FONTS_URL: `${wasm}embedpdf-fonts`,
   // Tools that cannot work under the site's policy (reasons in policy.mjs)
   DISABLE_TOOLS: disabledToolIds().join(','),
-  // No CORS proxy: certificate-chain download stays off
-  VITE_CORS_PROXY_URL: '',
+  // The only proxy is the site's own timestamp relay (empty: timestamping off).
+  // It refuses certificate-chain downloads, so those stay off either way.
+  VITE_CORS_PROXY_URL: TSA_RELAY_ORIGIN ? `${TSA_RELAY_ORIGIN}/` : '',
   VITE_CORS_PROXY_SECRET: '',
 };
 

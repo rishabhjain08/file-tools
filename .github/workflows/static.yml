@@ -63,6 +63,9 @@ jobs:
         working-directory: site
         run: npm run typecheck
 
+      - name: Timestamp relay unit tests
+        run: node --test site/tests/relay/tsa-relay.test.mjs
+
       - name: Build the site
         run: node site/scripts/build.mjs
 
