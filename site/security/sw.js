@@ -60,6 +60,8 @@ self.addEventListener('activate', (event) => {
 // lock before it lets a tool accept files. BentoPDF's sw-register.ts also
 // posts messages here; those need no answer.
 self.addEventListener('message', (event) => {
+  // Only this site's own pages can message this worker; check it anyway.
+  if (event.origin !== self.location.origin) return;
   if (event.data && event.data.type === 'file-tools-lock' && event.ports[0]) {
     event.ports[0].postMessage({ lock: NETWORK_LOCK.standard });
   }

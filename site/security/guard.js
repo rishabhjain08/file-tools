@@ -31,7 +31,10 @@
 (function () {
   'use strict';
   var script = document.currentScript;
-  var base = (script && script.getAttribute('data-base')) || '/';
+  // The site's base path, written by the build (for example /file-tools/).
+  // Only a plain path is accepted, so it can never become a script URL.
+  var baseAttr = (script && script.getAttribute('data-base')) || '/';
+  var base = /^\/(?:[A-Za-z0-9._~-]+\/)*$/.test(baseAttr) ? baseAttr : '/';
   var root = document.documentElement;
   var RELOAD_KEY = 'file-tools-sw-reloaded';
   var NOTE_KEY = 'file-tools-lock-note-closed';
