@@ -210,6 +210,7 @@ async function expectBannerOnTop(page, situation) {
   await expect(banner).toContainText('Full privacy protection is OFF in this browser');
   await expect(banner).toContainText('To get the full protection');
   await expect(banner.locator('a[href$="privacy-and-source#network-lock"]')).toHaveCount(1);
+  await expect(banner.locator('#ft-protection-all-steps')).toHaveAttribute('href', /privacy-and-source#full-protection$/);
   // First thing on the page, above the Online features bar.
   expect(await page.evaluate(() => document.body.firstElementChild.id)).toBe('ft-protection-note');
   expect(await page.evaluate(() => document.querySelector('#ft-protection-note').nextElementSibling.id)).toBe('ft-network-setting');
@@ -244,15 +245,23 @@ test('a browser too old for the network lock is told how to update', async ({ br
   const banner = await expectBannerOnTop(page, 'old-browser');
   await expect(banner).toContainText('Update your browser to version 152 or later');
   await expect(banner.locator('a[href="https://support.google.com/chrome/answer/95414"]')).toHaveCount(1);
-  // It can be shortened to one line, which holds on later pages, but never removed.
+  // It can be shortened, which holds on later pages, but never removed, and
+  // shortened it still says how to fix it, with the link and all the steps.
   await banner.getByRole('button', { name: 'Shorten' }).click();
-  await expect(page.locator('#ft-protection-note')).toContainText('Full privacy protection is OFF');
-  await expect(page.locator('#ft-protection-note')).not.toContainText('To get the full protection');
+  const expectShort = async () => {
+    const note = page.locator('#ft-protection-note');
+    await expect(note).toContainText('Full privacy protection is OFF');
+    await expect(note).not.toContainText('To get the full protection');
+    await expect(note.locator('#ft-protection-fix')).toContainText('Fix: update your browser to version 152 or later');
+    await expect(note.locator('#ft-protection-fix a[href="https://support.google.com/chrome/answer/95414"]')).toHaveCount(1);
+    await expect(note.locator('#ft-protection-all-steps')).toHaveAttribute('href', /privacy-and-source#full-protection$/);
+  };
+  await expectShort();
   await page.goto(`${server.url}compress-pdf`, { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked');
   await expect(page.locator('#ft-protection-note')).toBeVisible();
-  await expect(page.locator('#ft-protection-note')).not.toContainText('To get the full protection');
-  await page.locator('#ft-protection-note').getByRole('button', { name: 'Show how to fix' }).click();
+  await expectShort();
+  await page.locator('#ft-protection-note').getByRole('button', { name: 'Show details' }).click();
   await expect(page.locator('#ft-protection-note')).toContainText('To get the full protection');
   await context.close();
 });
@@ -290,8 +299,36 @@ test('other browsers are told which browser to use, with links', async ({ browse
       await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
     await expect(banner.getByRole('button', { name: "Copy this page's address" })).toBeVisible();
+    // Shortened, the fix and its first link stay.
+    await banner.getByRole('button', { name: 'Shorten' }).click();
+    await expect(page.locator('#ft-protection-fix')).toContainText('Fix: open this page');
+    await expect(page.locator(`#ft-protection-fix a[href="${c.links[0]}"]`)).toHaveCount(1);
     await context.close();
   }
+});
+
+test('the privacy page lists every way to get the full protection', async ({ browser, server }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${server.url}privacy-and-source`, { waitUntil: 'load' });
+  const section = page.locator('#full-protection');
+  await expect(section.locator('h2')).toHaveText('How to get the full protection');
+  for (const text of ['Firefox, Safari', 'Android', 'iPhone or iPad', 'older than version 152', 'banner still shows']) {
+    await expect(section).toContainText(text);
+  }
+  for (const href of [
+    'https://www.google.com/chrome/',
+    'https://www.microsoft.com/edge/download',
+    'https://play.google.com/store/apps/details?id=com.android.chrome',
+    'https://support.google.com/chrome/answer/95414',
+    'https://support.google.com/chrome/answer/95647',
+  ]) {
+    await expect(section.locator(`a[href="${href}"]`).first(), href).toBeVisible();
+  }
+  // The FAQ points there too.
+  await page.goto(`${server.url}faq`, { waitUntil: 'load' });
+  await expect(page.locator('a[href$="privacy-and-source#full-protection"]')).toHaveCount(1);
+  await context.close();
 });
 
 test('this browser (Chromium 152+) shows no note', async ({ browser, server }) => {
@@ -326,6 +363,15 @@ test('outside links: the ones the pages show open, nothing else does', async ({ 
   await page.waitForURL(source);
   expect(reached).toEqual([source]);
 
+  // So does a "how to get the full protection" link, even one with a query.
+  const play = 'https://play.google.com/store/apps/details?id=com.android.chrome';
+  expect(LINKS).toContain(play);
+  await page.goto(`${server.url}privacy-and-source`, { waitUntil: 'load' });
+  await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked', { timeout: 20_000 });
+  await page.locator(`#full-protection a[href="${play}"]`).click();
+  await page.waitForURL(play);
+  expect(reached).toEqual([source, play]);
+
   // The same address with data added, or any other outside link, does not:
   // the guard explains instead of letting the browser show an error page.
   await page.goto(`${server.url}privacy-and-source`, { waitUntil: 'load' });
@@ -340,7 +386,7 @@ test('outside links: the ones the pages show open, nothing else does', async ({ 
     await page.evaluate(() => document.getElementById('probe').remove());
   }
   expect(page.url()).toBe(`${server.url}privacy-and-source`);
-  expect(reached).toEqual([source]);
+  expect(reached).toEqual([source, play]);
   await context.close();
 });
 

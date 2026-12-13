@@ -314,8 +314,9 @@
 
   // ------------------------------- top banner: full protection is missing
   // Shown at the very top of every page whenever the browser's network lock
-  // is not on, with plain steps (and links) to get it. It can be shortened
-  // to one line, never removed: the protection is the point of this site.
+  // is not on, with plain steps (and links) to get it. It can be shortened,
+  // never removed: the protection is the point of this site. Shortened, it
+  // still gives the fix in one line, with its link and a link to all steps.
   var CHROME = 'https://www.google.com/chrome/';
   var EDGE = 'https://www.microsoft.com/edge/download';
   var CHROME_ANDROID = 'https://play.google.com/store/apps/details?id=com.android.chrome';
@@ -416,6 +417,25 @@
     ];
   }
 
+  /** The fix in one line, with its main link: shown even when the banner is shortened. */
+  function shortFix(situation) {
+    if (situation === 'apple-mobile') {
+      return ['Fix: open this page on a computer or Android phone in ', outsideLink(CHROME, 'Chrome'), ' or ', outsideLink(EDGE, 'Edge'), '.'];
+    }
+    if (situation === 'old-browser') {
+      return ['Fix: ', outsideLink(CHROME_UPDATE, 'update your browser'), ' to version 152 or later, then reload.'];
+    }
+    if (situation === 'other-browser-android') {
+      return ['Fix: open this page in ', outsideLink(CHROME_ANDROID, 'Chrome for Android'), '.'];
+    }
+    if (situation === 'other-browser') {
+      return ['Fix: open this page in ', outsideLink(CHROME, 'Chrome'), ' or ', outsideLink(EDGE, 'Edge'), '.'];
+    }
+    return ['Fix: ', actionButton('Reload this page', function () { location.reload(); }), ' and allow this site to save data if it comes back.'];
+  }
+  // Every case, with all its links, on the privacy page.
+  var FIX_PAGE = 'privacy-and-source#full-protection';
+
   function renderProtectionNotice() {
     if (!isTop) return;
     if (!document.body) {
@@ -444,7 +464,7 @@
     var head = el('div', '', 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between');
     var title = el('strong', '⚠ Full privacy protection is OFF in this browser', 'font-size:15px;color:#fff');
     head.appendChild(title);
-    var toggle = actionButton(shortened ? 'Show how to fix' : 'Shorten', function () {
+    var toggle = actionButton(shortened ? 'Show details' : 'Shorten', function () {
       try {
         localStorage.setItem(NOTE_KEY, shortened ? 'open' : 'short');
       } catch (e) {
@@ -456,7 +476,20 @@
     head.appendChild(toggle);
     inner.appendChild(head);
 
-    if (!shortened) {
+    var allSteps = el('a', shortened ? 'All steps' : 'All the ways to fix this', 'color:#fde68a;text-decoration:underline');
+    allSteps.href = base + FIX_PAGE;
+    allSteps.id = 'ft-protection-all-steps';
+    if (shortened) {
+      var fix = el('p', '', 'margin:4px 0 0');
+      fix.id = 'ft-protection-fix';
+      var parts = shortFix(situation);
+      for (var j = 0; j < parts.length; j++) {
+        fix.appendChild(typeof parts[j] === 'string' ? document.createTextNode(parts[j]) : parts[j]);
+      }
+      fix.appendChild(document.createTextNode(' '));
+      fix.appendChild(allSteps);
+      inner.appendChild(fix);
+    } else {
       var why = situation === 'not-started'
         ? 'File Tools could not switch on its strongest protection here, so only the basic protection is on.'
         : 'This browser cannot switch on the network lock, which makes the browser itself refuse to send anything anywhere.';
@@ -466,9 +499,13 @@
       var steps = protectionSteps(situation);
       for (var i = 0; i < steps.length; i++) list.appendChild(steps[i]);
       inner.appendChild(list);
+      var links = el('p', '', 'margin:2px 0 0');
+      links.appendChild(allSteps);
+      links.appendChild(document.createTextNode(' \u00B7 '));
       var more = el('a', 'What the network lock protects you from', 'color:#fde68a;text-decoration:underline');
       more.href = base + 'privacy-and-source#network-lock';
-      inner.appendChild(more);
+      links.appendChild(more);
+      inner.appendChild(links);
     }
     document.body.insertBefore(box, document.body.firstChild);
   }

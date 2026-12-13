@@ -317,6 +317,19 @@ const lockSec = `      <section id="network-lock" class="space-y-2">
         <p><strong class="text-white">What it cannot protect you from:</strong> the lock is switched on by the site itself. Someone who took over the site (for example its GitHub account) could publish a version without it. No website can rule that out about itself. It also cannot protect against harmful software or browser extensions on your own device.</p>
         <p><strong class="text-white">Other browsers:</strong> Firefox and Safari do not have the network lock yet. There, the site's other protections still keep your files on your device, but a few routes, such as pop-ups and video-call style connections, are not covered. On iPhone and iPad every browser is built on Safari, so the lock is not available there yet. Whenever the lock is not on, a banner at the top of every page says so and gives the steps to fix it, with links: which browser to use, how to update it, or what to allow.</p>
       </section>`;
+// The same cases and links as the banner in site/security/guard.js
+// (renderProtectionNotice), which links here: keep the two in step.
+const fixSec = `      <section id="full-protection" class="space-y-2">
+        <h2 class="text-xl font-semibold text-white">How to get the full protection</h2>
+        <p>If a red banner at the top of the page says <strong class="text-white">Full privacy protection is OFF in this browser</strong>, the network lock (above) is not on. Your files still stay on your device, but for the full protection:</p>
+        <ul class="list-disc pl-6 space-y-1">
+          <li><strong class="text-white">Firefox, Safari or another browser on a computer:</strong> open this site in ${a('https://www.google.com/chrome/', 'Google Chrome')} or ${a('https://www.microsoft.com/edge/download', 'Microsoft Edge')}, version 152 or later.</li>
+          <li><strong class="text-white">Android phone or tablet:</strong> open this site in ${a('https://play.google.com/store/apps/details?id=com.android.chrome', 'Chrome for Android')}, version 152 or later.</li>
+          <li><strong class="text-white">iPhone or iPad:</strong> it cannot be fixed there yet, because every browser on them, Chrome included, is built on Safari. Use a computer or an Android phone instead.</li>
+          <li><strong class="text-white">Chrome or Edge older than version 152:</strong> update it (${a('https://support.google.com/chrome/answer/95414', 'how to update Chrome')}; for Edge, install the latest version from ${a('https://www.microsoft.com/edge/download', 'Microsoft')}), then reload the page.</li>
+          <li><strong class="text-white">Chrome or Edge 152 or later, and the banner still shows:</strong> reload the page. If it comes back, your browser is stopping this site from saving data on your device, which the protection needs: allow it (${a('https://support.google.com/chrome/answer/95647', 'how to in Chrome')}), or use a normal window instead of a private one.</li>
+        </ul>
+      </section>`;
 const picturesSec = sec('Pictures', `        <p>Pictures you save with the image tools are rebuilt from their pixels, so hidden details such as location (GPS), date and camera model are removed.</p>`);
 const hostingSec = sec('Hosting', `        <p>The site is hosted on GitHub Pages. Like any web host, GitHub receives the usual information your browser sends when it loads a page, such as your IP address and which page you opened. It never receives your files. See ${a('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub\'s privacy statement')}.</p>`);
 const sourceSec = sec('Source code and licences', `        <p>This site is free software under the GNU Affero General Public License v3.0. It is based on ${a('https://github.com/alam00000/bentopdf', 'BentoPDF')}, with image tools that reuse code from ${a('https://github.com/iib0011/omni-tools', 'OmniTools')} (MIT).</p>
@@ -330,7 +343,7 @@ const sourceSec = sec('Source code and licences', `        <p>This site is free 
 const privacy = infoPage(
   'Privacy and licences',
   'How this site keeps your files on your device, and where to find its source code.',
-  [filesStay, lockSec, relaySettingSec, picturesSec, hostingSec, sourceSec]
+  [filesStay, lockSec, fixSec, relaySettingSec, picturesSec, hostingSec, sourceSec]
 );
 
 // Pages that replace BentoPDF's own company pages of the same name.
@@ -352,6 +365,7 @@ const replaces = {
   faq: infoPage('Questions and answers', 'Common questions about File Tools.', [
     sec('Is it free?', '        <p>Yes. There are no accounts, no limits and no adverts.</p>'),
     sec('Are my files uploaded?', `        <p>No. Every tool runs inside your browser, and the site's security rules stop it from sending your files anywhere. In Chrome and Edge (version 152 or later) the browser's network lock enforces this too. ${a('{{baseUrl}}privacy-and-source#network-lock', 'How this works')}.</p>`),
+    sec('A red banner says full privacy protection is off. What do I do?', `        <p>Your files still stay on your device, but your browser cannot switch on the strongest protection. Usually the fix is to open the site in Chrome or Edge, version 152 or later. The banner shows the steps for your browser, and ${a('{{baseUrl}}privacy-and-source#full-protection', 'all the steps are here')}.</p>`),
     sec('Does any tool send anything over the internet?', `        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' forwarding service on Cloudflare to the timestamp company you choose, such as DigiCert. They see the fingerprint, your IP address and the time. It only works after you switch on <strong class="text-white">Online features</strong> at the top of the page (it is off until you do), the tool's page says all this before you start, and only that page and the workflow builder may send anything at all. Signing a PDF, including with a digital certificate, sends nothing. ${a('{{baseUrl}}privacy-and-source#online-features', 'How this works')}.</p>`),
     sec('Does it work on my phone?', '        <p>Yes. The tools work in current versions of Chrome, Safari, Firefox and Edge on phones, tablets and computers. Very large files may be slow on older phones.</p>'),
     sec('Does it work offline?', '        <p>You need an internet connection to open the site. Once a tool has loaded, the work itself happens on your device.</p>'),
@@ -362,7 +376,7 @@ const replaces = {
   licensing: infoPage('Licences', 'Licences of File Tools and the software it is built on.', [sourceSec,
     sec('Using the code', '        <p>You may use, copy and change this software under the terms of the AGPL-3.0. If you run a changed copy for others over a network, you must offer them its source code. No paid licence is sold here.</p>'),
   ]),
-  privacy: infoPage('Privacy policy', 'How File Tools keeps your files on your device.', [filesStay, lockSec, relaySettingSec, picturesSec, hostingSec,
+  privacy: infoPage('Privacy policy', 'How File Tools keeps your files on your device.', [filesStay, lockSec, fixSec, relaySettingSec, picturesSec, hostingSec,
     sec('Questions', `        <p>See the ${a('{{baseUrl}}contact', 'contact page')}.</p>`),
   ]),
   terms: infoPage('Terms of use', 'The terms for using File Tools.', [
