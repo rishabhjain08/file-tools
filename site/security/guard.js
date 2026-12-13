@@ -26,7 +26,8 @@
  *    error page, so a click on one shows its address instead.
  *
  * 5. The timestamp relay is a site-wide setting, OFF by default, shown at the
- *    top of every page. While it is off, no page's network lock lists the
+ *    top of every page. Visitors see it as "Online features": every feature
+ *    that sends anything over the internet falls under this one setting. While it is off, no page's network lock lists the
  *    relay, the service worker forwards nothing to it, and this guard refuses
  *    any request to it as well (the only layer left where no service worker
  *    runs). Turning it on asks for confirmation first; the service worker
@@ -70,7 +71,7 @@
         try {
           var u = new URL(input instanceof Request ? input.url : String(input), location.href);
           if (RELAY.origins.indexOf(u.origin) !== -1) {
-            return Promise.reject(new TypeError('The timestamp relay is switched off in File Tools.'));
+            return Promise.reject(new TypeError('Online features are switched off in File Tools.'));
           }
         } catch (e) {
           /* not a URL: let fetch report it */
@@ -149,11 +150,12 @@
 
   // ------------------------------------------- the relay setting (visible)
   var CONFIRM_ON =
-    'Turn on the timestamp relay?\n\n' +
-    'When you then use Timestamp PDF (or the Timestamp step of the workflow builder), a fingerprint of your PDF, ' +
-    "never the file itself, is sent through File Tools' relay on Cloudflare to the timestamp authority you choose. " +
-    'Cloudflare and that authority see the fingerprint, your IP address and the time.\n\n' +
-    'No other tool ever uses it. You can turn it off again at the top of any page.';
+    'Turn on online features?\n\n' +
+    'Right now there is one: Timestamp PDF (also a step in the workflow builder) adds a trusted date and time to a PDF. ' +
+    'To do that it sends a fingerprint of your PDF (a short code worked out from the file, never the file itself) ' +
+    "through File Tools' forwarding service on Cloudflare to the timestamp company you choose, such as DigiCert. " +
+    'Cloudflare and that company see the fingerprint, your IP address and the time.\n\n' +
+    'No other tool sends anything. You can turn this off again at the top of any page.';
 
   function setRelay(allow) {
     if (allow && !window.confirm(CONFIRM_ON)) return;
@@ -208,7 +210,7 @@
       bar = document.createElement('div');
       bar.id = 'ft-network-setting';
       bar.setAttribute('role', 'region');
-      bar.setAttribute('aria-label', 'Network setting');
+      bar.setAttribute('aria-label', 'Online features setting');
       document.body.insertBefore(bar, document.body.firstChild);
     }
     bar.style.cssText =
@@ -218,12 +220,12 @@
     var label = document.createElement('span');
     label.id = 'ft-network-state';
     label.textContent = relayOn
-      ? 'Timestamp relay: ON. Timestamp PDF and the workflow builder can send a fingerprint of a PDF (never the file) through it.'
-      : 'Timestamp relay: OFF. No tool sends anything over the internet.';
+      ? 'Online features: ON. Timestamp PDF can send a fingerprint of a PDF (never the file) to get a trusted date and time.'
+      : 'Online features: OFF. Nothing leaves your device.';
     bar.appendChild(label);
     bar.appendChild(toggleButton('ft-relay-toggle', relayOn ? 'Turn off' : 'Turn on', !relayOn));
     var more = document.createElement('a');
-    more.href = base + 'privacy-and-source#relay-setting';
+    more.href = base + 'privacy-and-source#online-features';
     more.textContent = 'What is this?';
     more.style.cssText = 'margin-left:10px;color:#93c5fd;text-decoration:underline';
     bar.appendChild(more);
@@ -239,9 +241,9 @@
       }
       status.style.cssText = 'margin:0 0 16px;font-size:14px;color:' + (relayOn ? '#fde68a' : '#f3f4f6');
       status.textContent = relayOn
-        ? 'The timestamp relay is on, so this tool can send the fingerprint when you click.'
-        : 'The timestamp relay is off, so this tool cannot send anything. Turn it on to timestamp a PDF:';
-      if (!relayOn) status.appendChild(toggleButton('ft-relay-status-toggle', 'Turn on the timestamp relay', true));
+        ? 'Online features are on, so this tool can send the fingerprint when you click.'
+        : 'Online features are off, so this tool cannot send anything and cannot work yet. To use it:';
+      if (!relayOn) status.appendChild(toggleButton('ft-relay-status-toggle', 'Turn on online features', true));
     }
   }
 

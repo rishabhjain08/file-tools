@@ -28,11 +28,32 @@ feature that sends anything over the internet, now or in future, must:
    pages only, and extend `site/tests/audit/network-lock.spec.mjs`.
    Like the timestamp relay, it must be **off until the visitor switches it
    on** in the site-wide setting at the top of every page (`guard.js`,
-   `sw.js`); while off, nothing may be sent.
+   `sw.js`); while off, nothing may be sent. Every such feature goes under
+   that one setting, which visitors see as **Online features**: never add a
+   second switch, and list the new feature in the setting's confirmation and
+   in the "Online features" section of the privacy page.
 5. **Be documented in `PRIVACY-HARDENING.md`:** what is sent, why, and the risks.
 
 A feature that cannot meet these stays switched off (`DISABLED_TOOLS` in
 `site/security/policy.mjs`).
+
+## Plain words for visitors
+
+Visitors are not technical. Everything the site itself writes for them
+(notices, buttons, the top bar, confirmations, the privacy page, the FAQ,
+reasons a tool is switched off) uses everyday words:
+
+- Say what happens and who sees what, not how it is built. Write "forwarding
+  service", "timestamp company", "fingerprint (a short code worked out from
+  the file)", "Online features"; not "relay", "TSA", "RFC 3161", "hash",
+  "service worker", "CSP" or "Connection-Allowlist".
+- A technical name may appear only after the plain explanation, in brackets
+  or as an address in `<code>`, when a visitor needs it to recognise
+  something (for example a name BentoPDF's own page uses).
+- Keep the technical names in code, comments, tests and
+  `PRIVACY-HARDENING.md`, which are for developers.
+- `site/tests/audit/relay.spec.mjs` ("plain words") fails if the online
+  features texts use these terms; extend its list when adding a feature.
 
 ## When asking the owner to do something
 

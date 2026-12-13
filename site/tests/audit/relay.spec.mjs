@@ -76,8 +76,8 @@ test.describe('timestamp relay', () => {
     // The relay is off by default: the top of the page and the tool say so,
     // and the button sends nothing.
     await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', 'off');
-    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
-    await expect(page.locator('#ft-relay-status')).toContainText('The timestamp relay is off');
+    await expect(page.locator('#ft-network-state')).toContainText('Online features: OFF');
+    await expect(page.locator('#ft-relay-status')).toContainText('Online features are off');
     await page.setInputFiles('#file-input', fixture('doc-a.pdf'));
     await expect(page.locator('#process-btn')).toBeEnabled();
     await page.click('#process-btn');
@@ -96,7 +96,7 @@ test.describe('timestamp relay', () => {
     await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked');
     expect(confirmText).toContain('never the file itself');
     expect(confirmText).toContain('IP address');
-    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: ON');
+    await expect(page.locator('#ft-network-state')).toContainText('Online features: ON');
     await page.setInputFiles('#file-input', fixture('doc-a.pdf'));
     await expect(page.locator('#ft-relay-button-note')).toBeVisible();
     await expect(page.locator('#tsa-section')).toBeVisible();
@@ -121,24 +121,24 @@ test.describe('timestamp relay', () => {
 
     // Turning it off again works from any page, and holds on Timestamp PDF.
     await audit.open(page, 'merge-pdf');
-    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: ON');
+    await expect(page.locator('#ft-network-state')).toContainText('Online features: ON');
     await page.click('#ft-relay-toggle');
-    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+    await expect(page.locator('#ft-network-state')).toContainText('Online features: OFF');
     await audit.open(page, 'timestamp-pdf');
     await expect(page.locator('html')).toHaveAttribute('data-file-tools-relay', 'off');
   });
 
-  test('the relay setting is shown on every page and starts off', async ({ page, audit }) => {
+  test('the online features setting is shown on every page and starts off', async ({ page, audit }) => {
     for (const route of ['', 'merge-pdf', 'resize-image', 'privacy-and-source']) {
       await audit.open(page, route);
-      await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+      await expect(page.locator('#ft-network-state')).toContainText('Online features: OFF');
       await expect(page.locator('#ft-relay-toggle')).toHaveText('Turn on');
     }
     // Declining the confirmation changes nothing.
     page.once('dialog', (dialog) => dialog.dismiss());
     await page.click('#ft-relay-toggle');
     await page.waitForTimeout(500);
-    await expect(page.locator('#ft-network-state')).toContainText('Timestamp relay: OFF');
+    await expect(page.locator('#ft-network-state')).toContainText('Online features: OFF');
   });
 
   test('pages that concern timestamping say how it works', async ({ page, audit }) => {
@@ -148,6 +148,54 @@ test.describe('timestamp relay', () => {
     await expect(page.locator('#ft-relay-workflow-note')).toContainText('never the file');
     await audit.open(page, 'faq');
     await expect(page.getByText('Does any tool send anything over the internet?')).toBeVisible();
+  });
+
+  // CLAUDE.md, "Plain words for visitors": what the site itself writes about
+  // online features uses everyday words. Technical names may appear only
+  // inside <code> (an address) or in brackets after a plain explanation.
+  test('online features are described in plain words', async ({ page, audit }) => {
+    const JARGON = [/\brelay/i, /\bTSA\b/, /RFC\s*3161/i, /\bauthorit/i, /\bhash\b/i, /service worker/i, /\bCSP\b/, /Connection-Allowlist/i];
+    const plainText = (selector) =>
+      page.locator(selector).evaluate((el) => {
+        const copy = el.cloneNode(true);
+        copy.querySelectorAll('code').forEach((c) => c.remove());
+        // A technical name in brackets, after the plain words, is allowed.
+        return copy.textContent.replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, '');
+      });
+    const check = (where, text) => {
+      for (const word of JARGON) expect(text, `${where} uses "${word.source}"`).not.toMatch(word);
+    };
+
+    await audit.open(page, 'timestamp-pdf');
+    for (const id of ['#ft-network-setting', '#ft-relay-status', '#ft-relay-notice', '#ft-relay-button-note']) {
+      check(id, await plainText(id));
+    }
+    // BentoPDF's own subtitle is rewritten at build time (site/vite-plugin.ts);
+    // the page's translations fill it in after loading, so wait for that.
+    const subtitle = page.locator('[data-i18n="tools:timestampPdf.subtitle"]');
+    await expect(subtitle).toContainText('trusted date and time');
+    await page.waitForTimeout(500);
+    check('the Timestamp PDF subtitle', await plainText('[data-i18n="tools:timestampPdf.subtitle"]'));
+    let confirmText = '';
+    page.once('dialog', (dialog) => {
+      confirmText = dialog.message();
+      return dialog.dismiss();
+    });
+    await page.click('#ft-relay-toggle');
+    await expect.poll(() => confirmText).not.toBe('');
+    check('the confirmation', confirmText.replace(/\([^)]*\)/g, ''));
+
+    await audit.open(page, 'digital-sign-pdf');
+    check('#ft-signing-notice', await plainText('#ft-signing-notice'));
+    await audit.open(page, 'pdf-workflow');
+    check('#ft-relay-workflow-note', await plainText('#ft-relay-workflow-note'));
+    await audit.open(page, 'all-tools');
+    const card = page.locator('a[href$="timestamp-pdf.html"], a[href$="timestamp-pdf"]').first();
+    await expect(card).toContainText('trusted date and time');
+    check('the Timestamp PDF card', await card.evaluate((el) => el.textContent.replace(/\([^)]*\)/g, '')));
+    await audit.open(page, 'privacy-and-source');
+    await expect(page.locator('#online-features h2')).toContainText('Online features');
+    check('#online-features', await plainText('#online-features'));
   });
 });
 
