@@ -77,10 +77,13 @@ Update this table whenever you pull an update (see [Updating](#updating-from-ups
   - the new home page becomes `index.html`, and BentoPDF's tool grid becomes `all-tools.html`;
   - adds the footer links (with the source-code link required by the AGPL);
   - swaps `heic2any` for a decoder that needs no `eval`;
-  - writes the "switched off" page for each switched-off tool.
+  - writes the "switched off" page for each switched-off tool;
+  - rewrites BentoPDF's short Timestamp PDF descriptions in plain words.
 - `site/pages/`, `site/src/image-tools/`: home page and image tools, generated from
   `site/scripts/generate-pages.mjs` and built with BentoPDF's styles.
 - `site/tests/`: static server, fixtures, Playwright audit.
+- `AGENTS.md`: the project rules for every coding agent and contributor;
+  `CLAUDE.md` only imports it. BentoPDF has neither file.
 - `site/upstream/ports.mjs`, `site/scripts/check-ports.mjs`, `site/scripts/update-upstreams.sh`,
   `.github/workflows/update-upstreams.yml`: upstream updates.
 
@@ -157,7 +160,7 @@ your device" while off). It starts off. Any future feature that sends
 something over the internet goes under the same setting. Turning it on asks
 for confirmation with the same plain description as the tool's notice.
 
-Visitor-facing text avoids technical terms (CLAUDE.md, "Plain words for
+Visitor-facing text avoids technical terms (AGENTS.md, "Plain words for
 visitors"): the relay is "File Tools' forwarding service" and a timestamp
 authority is a "timestamp company"; the relay's address is still shown, in
 `<code>`, on Timestamp PDF. An audit test fails if these texts use words such
@@ -556,7 +559,7 @@ page before anything is sent: what, through which service, to whom, and what
 they see. It must also be named on related pages, in the FAQ and on the
 privacy page, and be covered by an audit test. Only the pages that need it
 may list the outside address in the network lock (`RELAY_PAGES` in
-`site/security/policy.mjs`). Otherwise it stays switched off. The full project rules, including this one, are in `CLAUDE.md`.
+`site/security/policy.mjs`). Otherwise it stays switched off. The full project rules, including this one, are in `AGENTS.md`.
 
 ---
 

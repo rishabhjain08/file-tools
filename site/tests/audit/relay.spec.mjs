@@ -150,7 +150,7 @@ test.describe('timestamp relay', () => {
     await expect(page.getByText('Does any tool send anything over the internet?')).toBeVisible();
   });
 
-  // CLAUDE.md, "Plain words for visitors": what the site itself writes about
+  // AGENTS.md, "Plain words for visitors": what the site itself writes about
   // online features uses everyday words. Technical names may appear only
   // inside <code> (an address) or in brackets after a plain explanation.
   test('online features are described in plain words', async ({ page, audit }) => {

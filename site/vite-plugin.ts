@@ -47,7 +47,7 @@ function footerLinks(base: string): string {
 // sends a fingerprint of the PDF through the site's relay to a timestamp
 // authority. These notices say so plainly wherever that is relevant, in
 // visitors' words: "forwarding service" and "timestamp company", never
-// "relay", "TSA" or "RFC 3161" (CLAUDE.md, "Plain words for visitors"). The
+// "relay", "TSA" or "RFC 3161" (AGENTS.md, "Plain words for visitors"). The
 // audit checks they are shown (site/tests/audit/relay.spec.mjs).
 const relayHost = () => (TSA_RELAY_ORIGIN ? new URL(TSA_RELAY_ORIGIN).host : '');
 
@@ -78,7 +78,7 @@ const workflowNote = () =>
 
 // BentoPDF describes Timestamp PDF in technical terms ("RFC 3161", "TSA
 // server") on the home page card, the page subtitle and the workflow step.
-// Visitors get plain words instead (CLAUDE.md, "Plain words for visitors"),
+// Visitors get plain words instead (AGENTS.md, "Plain words for visitors"),
 // rewritten at build time so BentoPDF's files stay unchanged. Each rewrite
 // throws if BentoPDF changed the text, so none is silently missed.
 const PLAIN_TIMESTAMP = {
