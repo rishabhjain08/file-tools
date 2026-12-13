@@ -152,7 +152,7 @@ export function allowedExternalOrigins() {
  * data; see link-targets.mjs). Only the pages that timestamp a PDF
  * (RELAY_PAGES: Timestamp PDF and the workflow builder, which has a timestamp
  * step) may also reach the outside origins above, and each of them
- * shows a notice before anything is sent (see CLAUDE.md).
+ * shows a notice before anything is sent (see AGENTS.md).
  */
 export const RELAY_PAGES = timestampingOn ? ['timestamp-pdf', 'pdf-workflow'] : [];
 

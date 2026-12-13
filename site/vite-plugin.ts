@@ -45,7 +45,9 @@ function footerLinks(base: string): string {
 // ------------------------------------------------------- relay notices
 // Timestamp PDF is the one tool that contacts anything outside this site: it
 // sends a fingerprint of the PDF through the site's relay to a timestamp
-// authority. These notices say so plainly wherever that is relevant. The
+// authority. These notices say so plainly wherever that is relevant, in
+// visitors' words: "forwarding service" and "timestamp company", never
+// "relay", "TSA" or "RFC 3161" (AGENTS.md, "Plain words for visitors"). The
 // audit checks they are shown (site/tests/audit/relay.spec.mjs).
 const relayHost = () => (TSA_RELAY_ORIGIN ? new URL(TSA_RELAY_ORIGIN).host : '');
 
@@ -54,24 +56,71 @@ function timestampNotice(base: string): string {
           <i data-lucide="send" class="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5"></i>
           <div class="text-sm">
             <p class="text-amber-200 font-semibold">This tool sends something over the internet</p>
-            <p class="text-amber-100/90 mt-1">To timestamp your PDF, this site sends a <strong>fingerprint</strong> of it (a short code calculated from the file, <strong>never the file itself</strong>) through File Tools' relay on Cloudflare (<code>${relayHost()}</code>) to the timestamp authority you choose below, such as DigiCert. The relay and the authority see that fingerprint, your IP address and the time. Nothing else from your file leaves your device.</p>
+            <p class="text-amber-100/90 mt-1">To add a trusted date and time to your PDF, this site sends a <strong>fingerprint</strong> of it (a short code worked out from the file, <strong>never the file itself</strong>) through File Tools' forwarding service on Cloudflare (<code>${relayHost()}</code>) to the timestamp company you choose below, such as DigiCert (the list calls them "TSA servers"). Cloudflare and that company see the fingerprint, your IP address and the time. Nothing else from your file leaves your device.</p>
+            <p class="text-amber-100/90 mt-1">This only works while <strong>Online features</strong> is switched on at the top of the page. It is off unless you turn it on.</p>
             <p class="text-amber-100/90 mt-1">Every other tool on this site works without sending anything. <a href="${base}privacy-and-source" class="underline text-amber-200 hover:text-white">How this works</a></p>
           </div>
         </div>`;
 }
 
 function timestampButtonNote(): string {
-  return `<p id="ft-relay-button-note" class="text-xs text-amber-200/80 mt-2">Clicking sends only a fingerprint of your PDF, through the File Tools relay, to the authority selected above.</p>`;
+  return `<p id="ft-relay-button-note" class="text-xs text-amber-200/80 mt-2">Clicking sends only a fingerprint of your PDF, through File Tools' forwarding service, to the timestamp company selected above.</p>`;
 }
 
 function signingNotice(base: string): string {
   return `<div id="ft-signing-notice" role="note" class="bg-gray-800 border border-gray-600 rounded-lg p-3 mb-6 text-sm text-gray-300">
-          Signing happens entirely on your device; this tool sends nothing over the internet. To add a trusted date and time, use <a href="${base}timestamp-pdf" class="underline text-indigo-300 hover:text-white">Timestamp PDF</a>, which sends a fingerprint of the PDF (never the file) through File Tools' relay to a timestamp authority.
+          Signing happens entirely on your device; this tool sends nothing over the internet. To add a trusted date and time, use <a href="${base}timestamp-pdf" class="underline text-indigo-300 hover:text-white">Timestamp PDF</a>, which sends a fingerprint of the PDF (never the file) to a timestamp company once you switch on Online features at the top of the page.
         </div>`;
 }
 
 const workflowNote = () =>
-  `<p id="ft-relay-workflow-note" class="text-xs text-amber-200/80 mt-1">Note: the Timestamp step sends a fingerprint of the PDF (never the file) through File Tools' relay to a timestamp authority. All other steps stay on your device.</p>`;
+  `<p id="ft-relay-workflow-note" class="text-xs text-amber-200/80 mt-1">Note: the Timestamp step sends a fingerprint of the PDF (never the file) through File Tools' forwarding service to a timestamp company, and only while Online features is switched on at the top of the page. All other steps stay on your device.</p>`;
+
+// BentoPDF describes Timestamp PDF in technical terms ("RFC 3161", "TSA
+// server") on the home page card, the page subtitle and the workflow step.
+// Visitors get plain words instead (AGENTS.md, "Plain words for visitors"),
+// rewritten at build time so BentoPDF's files stay unchanged. Each rewrite
+// throws if BentoPDF changed the text, so none is silently missed.
+const PLAIN_TIMESTAMP = {
+  card: 'Add a trusted date and time to a PDF (needs Online features).',
+  subtitle:
+    'Add a trusted date and time to your PDF from a timestamp company, proving the document existed at that moment. No certificate needed.',
+  step: 'Add a trusted date and time (needs Online features)',
+};
+const PLAIN_SOURCE_TEXT: Array<[RegExp, string, string]> = [
+  [/src\/js\/config\/tools\.ts$/, 'Add an RFC 3161 document timestamp using a trusted TSA server.', PLAIN_TIMESTAMP.card],
+  // Matched before the shorter workflow text below, which it contains.
+  [
+    /public\/locales\/en\/tools\.json$/,
+    'Add an RFC 3161 document timestamp to your PDF using a trusted Time Stamp Authority (TSA) server. Proves your document existed at a specific point in time. No certificate required.',
+    PLAIN_TIMESTAMP.subtitle,
+  ],
+  [/src\/js\/workflow\/nodes\/(registry|timestamp-node)\.ts$/, 'Add an RFC 3161 document timestamp', PLAIN_TIMESTAMP.step],
+];
+
+function plainSourceText(code: string, id: string): string | null {
+  if (!TSA_RELAY_ORIGIN) return null;
+  const file = id.split('?')[0].replace(/\\/g, '/');
+  let changed: string | null = null;
+  for (const [where, from, to] of PLAIN_SOURCE_TEXT) {
+    if (!where.test(file)) continue;
+    if (!code.includes(from)) throw new Error(`file-tools: "${from}" not found in ${file}; update PLAIN_SOURCE_TEXT`);
+    changed = (changed ?? code).split(from).join(to);
+  }
+  return changed;
+}
+
+/** The same subtitle in the English translations served as a file (the bundled copy is rewritten in transform). */
+function plainTimestampLocale(outDir: string): void {
+  if (!TSA_RELAY_ORIGIN) return;
+  const file = path.join(outDir, 'locales/en/tools.json');
+  const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!/RFC 3161/.test(json?.timestampPdf?.subtitle ?? '')) {
+    throw new Error('file-tools: timestampPdf.subtitle in locales/en/tools.json changed; update plainTimestampLocale');
+  }
+  json.timestampPdf.subtitle = PLAIN_TIMESTAMP.subtitle;
+  fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
+}
 
 /** Adds the relay notices to the pages they concern. Throws if a marker moved upstream. */
 function addRelayNotices(html: string, base: string): string {
@@ -85,6 +134,14 @@ function addRelayNotices(html: string, base: string): string {
     const button = /(<button\s+id="process-btn"[\s\S]*?<\/button>)/;
     if (!button.test(html)) throw new Error('file-tools: Timestamp PDF button not found; update addRelayNotices');
     html = html.replace(button, `$1\n          ${timestampButtonNote()}`);
+    const subtitle = /(<p[^>]*data-i18n="tools:timestampPdf.subtitle"[^>]*>)[\s\S]*?(<\/p>)/;
+    if (!subtitle.test(html)) throw new Error('file-tools: Timestamp PDF subtitle not found; update addRelayNotices');
+    html = html.replace(subtitle, `$1${PLAIN_TIMESTAMP.subtitle}$2`);
+    // The same text in the search-result and link-preview descriptions.
+    html = html.replace(
+      /content="Add an RFC 3161 document timestamp to your PDF using a trusted Time Stamp Authority \(TSA\) server\.[^"]*"/g,
+      `content="${PLAIN_TIMESTAMP.subtitle} Runs in your browser."`
+    );
   }
   // Digital Signature: say that signing itself sends nothing.
   if (html.includes('data-i18n="tools:digitalSignPdf.subtitle"')) {
@@ -112,6 +169,11 @@ export function fileToolsPlugin(): Plugin {
           ],
         },
       };
+    },
+    transform(code, id) {
+      if (!enabled()) return null;
+      const changed = plainSourceText(code, id);
+      return changed === null ? null : { code: changed, map: null };
     },
     transformIndexHtml: {
       order: 'post',
@@ -162,6 +224,7 @@ export function fileToolsPlugin(): Plugin {
         fs.renameSync(path.join(outDir, file), path.join(outDir, path.basename(file)));
       }
       fs.rmSync(path.join(outDir, 'site'), { recursive: true, force: true });
+      plainTimestampLocale(outDir);
 
       // Switched-off tools: BentoPDF's DISABLE_TOOLS blanks the page body
       // (footer and source link included), so show our own notice instead.

@@ -30,7 +30,7 @@
       </section>
       <section class="space-y-2">
         <h2 class="text-xl font-semibold text-white">Does any tool send anything over the internet?</h2>
-        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' relay on Cloudflare to the timestamp authority you choose, such as DigiCert. They see the fingerprint, your IP address and the time. It only works after you switch on the timestamp relay at the top of the page (it is off until you do), the tool's page says all this before you start, and only that page and the workflow builder may reach the relay at all. Signing a PDF, including with a digital certificate, sends nothing. <a class="text-indigo-300 underline" href="{{baseUrl}}privacy">How this works</a>.</p>
+        <p>Only Timestamp PDF. To add a trusted date and time, it sends a fingerprint of your PDF (a short code calculated from the file, never the file itself) through File Tools' forwarding service on Cloudflare to the timestamp company you choose, such as DigiCert. They see the fingerprint, your IP address and the time. It only works after you switch on <strong class="text-white">Online features</strong> at the top of the page (it is off until you do), the tool's page says all this before you start, and only that page and the workflow builder may send anything at all. Signing a PDF, including with a digital certificate, sends nothing. <a class="text-indigo-300 underline" href="{{baseUrl}}privacy-and-source#online-features">How this works</a>.</p>
       </section>
       <section class="space-y-2">
         <h2 class="text-xl font-semibold text-white">Does it work on my phone?</h2>
