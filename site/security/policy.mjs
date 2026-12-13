@@ -89,6 +89,7 @@ export const EXCEPTIONS = [
         {
           directive: 'connect-src',
           values: ALLOWED_TSA_ORIGINS,
+          outside: true,
           why: 'Trusted timestamp servers for Digital Signature / Timestamp PDF (approved by the site owner). Only a document hash is sent.',
         },
       ]
@@ -98,20 +99,35 @@ export const EXCEPTIONS = [
         {
           directive: 'connect-src',
           values: [TSA_RELAY_ORIGIN],
+          outside: true,
           why: 'This site\'s own timestamp relay, for Timestamp PDF. It accepts only a small RFC 3161 request (a fingerprint of the signature, never the file) and forwards it only to a fixed list of timestamp authorities.',
         },
       ]
     : []),
 ];
 
-function merged() {
+// Exceptions marked `outside` (the timestamp relay and servers) are listed
+// only in the policy of the pages that timestamp (RELAY_PAGES, below). Every
+// other page's own policy refuses them, whatever its scripts do, even in a
+// browser where the service worker does not run.
+function merged(outside) {
   const out = Object.fromEntries(
     Object.entries(baseline).map(([k, v]) => [k, [...v]])
   );
-  for (const { directive, values } of EXCEPTIONS) {
+  for (const { directive, values, outside: needsOutside } of EXCEPTIONS) {
+    if (needsOutside && !outside) continue;
     out[directive] = [...new Set([...(out[directive] || []), ...values])];
   }
   return out;
+}
+
+/** The page a built HTML file is ('merge-pdf', '' for the home page), from its path in dist. */
+export function pageOfFile(relPath) {
+  return relPath
+    .replace(/\\/g, '/')
+    .replace(/\.html$/, '')
+    .replace(/(^|\/)index$/, '$1')
+    .replace(/\/$/, '');
 }
 
 const serialize = (directives) =>
@@ -119,9 +135,9 @@ const serialize = (directives) =>
     .map(([name, values]) => `${name} ${values.join(' ')}`)
     .join('; ');
 
-/** Policy for the <meta http-equiv> tag. */
-export function metaPolicy() {
-  return serialize(merged());
+/** Policy for the <meta http-equiv> tag of a page ('' for the home page). */
+export function metaPolicy(page = '') {
+  return serialize(merged(RELAY_PAGES.includes(page)));
 }
 
 /**
@@ -129,8 +145,18 @@ export function metaPolicy() {
  * directives that a meta tag cannot: frame-ancestors stops other sites from
  * framing this one (clickjacking).
  */
-export function headerPolicy() {
-  return serialize({ ...merged(), 'frame-ancestors': ["'self'"] });
+export function headerPolicy({ outside = false } = {}) {
+  return serialize({ ...merged(outside), 'frame-ancestors': ["'self'"] });
+}
+
+/**
+ * The two header policies the service worker chooses from: `relay` only for
+ * a timestamping page while the visitor has switched on online features,
+ * `standard` for everything else. So while the setting is off, the browser
+ * itself refuses the relay on every page.
+ */
+export function headerPolicies() {
+  return { standard: headerPolicy(), relay: headerPolicy({ outside: true }) };
 }
 
 /** Outside origins the site is allowed to contact at runtime. */

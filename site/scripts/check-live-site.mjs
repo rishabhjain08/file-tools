@@ -9,14 +9,14 @@
 //                     only that the published site is a healthy File Tools build.
 // Writes a table to GITHUB_STEP_SUMMARY when run in GitHub Actions.
 import fs from 'node:fs';
-import { metaPolicy, allowedExternalOrigins } from '../security/policy.mjs';
+import { metaPolicy, headerPolicies, allowedExternalOrigins } from '../security/policy.mjs';
 import { lockProblems } from '../security/link-targets.mjs';
 
 const args = process.argv.slice(2);
 const structureOnly = args.includes('--structure-only');
 const base = new URL(args.find((a) => !a.startsWith('--')) || 'https://rishabhjain08.github.io/file-tools/');
-const PAGES = ['', 'all-tools', 'merge-pdf', 'compress-pdf', 'resize-image', 'convert-image', 'privacy-and-source'];
-const policy = metaPolicy();
+// timestamp-pdf: the one kind of page whose policy may list the timestamp relay.
+const PAGES = ['', 'all-tools', 'merge-pdf', 'compress-pdf', 'resize-image', 'convert-image', 'privacy-and-source', 'timestamp-pdf'];
 // Report values are fixed wording, a validated 3-digit code or a plain error
 // name: nothing read from a response is written to the report.
 const httpCode = (n) => (Number.isInteger(n) && n >= 100 && n <= 599 ? n : 0);
@@ -54,6 +54,7 @@ for (const page of PAGES) {
   const csps = text.match(/http-equiv="Content-Security-Policy"/gi) || [];
   const title = /<title>([^<]*)<\/title>/i.exec(text)?.[1] || '';
   const problems = [];
+  const policy = metaPolicy(page);
   if (!first) problems.push('policy is not the first tag');
   else if (!structureOnly && first[1] !== escapeHtml(policy) && first[1] !== policy) problems.push('policy differs from this repository');
   else if (structureOnly && !/default-src 'self'/.test(first[1].replace(/&#39;|&apos;/g, "'"))) problems.push('policy does not restrict to this site');
@@ -79,8 +80,9 @@ const swOk =
   (structureOnly ||
     (sw.text.includes(`const ALLOWED_EXTERNAL_ORIGINS = ${JSON.stringify(allowedExternalOrigins())};`) &&
       lockProblems(readLock(sw.text)).length === 0 &&
+      sw.text.includes(`const HEADER_CSP = ${JSON.stringify(headerPolicies())};`) &&
       sw.text.includes("headers.set('Connection-Allowlist'")));
-check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? (structureOnly ? 'File Tools service worker' : 'File Tools service worker, same allow-list and network lock as this repository') : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
+check(`/${base.pathname.replace(/^\//, '')}sw.js`, swOk, swOk ? (structureOnly ? 'File Tools service worker' : 'File Tools service worker, same allow-list, policies and network lock as this repository') : `HTTP ${httpCode(sw.status)}, not this repository's service worker`);
 
 const md = [
   `### Live site check${structureOnly ? ' (structure only)' : ''}: ${base.href}`,

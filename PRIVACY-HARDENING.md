@@ -173,14 +173,24 @@ on the page is left as BentoPDF wrote it. The
 service worker stores the choice in its own IndexedDB, so it holds in that
 browser until changed.
 
-While it is off, three layers keep the relay out:
+While it is off, these layers keep the relay out:
 
 1. no page's network lock lists the relay (the service worker sends the
    relay pages the standard lock);
-2. the service worker forwards nothing to the relay;
-3. the page guard refuses any `fetch` to the relay, the only layer left in a
-   browser where no service worker runs (the setting is then kept in
-   `localStorage`).
+2. no page's security policy lists it either: only the timestamping pages
+   have it in their built-in policy, and the service worker serves them a
+   header policy without it (`headerPolicies()` in `policy.mjs`), so the
+   browser itself refuses it, whatever the page's scripts do;
+3. the service worker forwards nothing to the relay;
+4. the page guard refuses any `fetch` to the relay.
+
+Where no service worker runs (the setting is then kept in `localStorage`),
+the guard adds a second, stricter policy without the relay to a timestamping
+page before any other script runs, unless the setting is on. A browser
+applies every policy a page has, so it cannot be loosened later; turning the
+setting on reloads the page. Other pages never list the relay at all. The
+audit tries `XMLHttpRequest` and a beacon (which sidestep the guard's `fetch`
+check) on both kinds of page, with and without the service worker.
 
 Timestamp PDF and the workflow builder show a status line under their notice
 with a button to turn it on, and the Timestamp button points there instead of
@@ -249,8 +259,20 @@ policy, and shows a note saying the full protection is off.
 
 **Other browsers.** Firefox and Safari ignore the header (Mozilla's position is
 positive, so it should start working there without changes). They keep the CSP
-and service worker, but pop-ups, navigation and WebRTC are not covered. The
-guard shows those browsers a short note with a link to the privacy page.
+and service worker, but pop-ups, navigation and WebRTC are not covered. On
+iOS every browser uses WebKit, so no browser there has the lock yet.
+
+Whenever the lock is not on, the guard puts a banner at the very top of every
+page ("Full privacy protection is OFF in this browser") with the steps that
+fix the visitor's case, each with a link: open the page in Chrome or Edge
+(desktop), Chrome for Android, update a Chromium older than 152, or, where
+the service worker could not start, reload and allow the site to save data.
+On iPhone and iPad it says there is no fix there yet. The banner can be
+shortened to one line but not removed. Its links (Chrome, Edge, Google Play
+and Chrome help pages) are reviewed in `url-inventory.mjs` ("help-link");
+they open in a new tab with no referrer and are never needed in the lock,
+because the banner only appears when the lock is off. The audit checks every
+case.
 
 **What it does not cover.** The header is sent by the site, so it protects
 against harmful code *inside* an honest build (a compromised library, a bug, a
@@ -598,9 +620,10 @@ may list the outside address in the network lock (`RELAY_PAGES` in
   whoever can publish the site (its GitHub account, the workflow, GitHub
   Pages) can publish a version without them. No website can rule that out
   about itself. See "The network lock" for what could.
-- **Browsers without the network lock** (Firefox, Safari, Chromium before 152)
-  are not protected against pop-ups, page navigation and WebRTC. They are told
-  so on the page.
+- **Browsers without the network lock** (Firefox, Safari, every browser on
+  iOS, Chromium before 152) are not protected against pop-ups, page
+  navigation and WebRTC. A banner at the top of every page tells them, with
+  the steps to fix it.
 - **Links to other sites.** With the network lock, only the exact links the
   pages show can open (with no added data); any other outside link shows its
   address instead of opening. Visible links are listed and reviewed by the

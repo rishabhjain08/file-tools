@@ -37,6 +37,7 @@
 /* eslint-env serviceworker */
 'use strict';
 
+// { standard, relay }: see headerPolicies() in policy.mjs.
 const HEADER_CSP = __HEADER_CSP__;
 const ALLOWED_EXTERNAL_ORIGINS = __ALLOWED_EXTERNAL_ORIGINS__;
 const TSA_RELAY = __TSA_RELAY__; // { origin, targets, maxBytes } or null
@@ -136,10 +137,12 @@ function pageName(url) {
 
 const isRelayPage = (url) => !!NETWORK_LOCK.relay && NETWORK_LOCK.relayPages.includes(pageName(url));
 
+/** True only for a timestamping page itself, while online features are switched on. */
+const relayFor = (request, url, relayOn) => relayOn && request.destination === 'document' && isRelayPage(url);
+
 /** Connection-Allowlist for a page or worker this worker serves. */
 function lockFor(request, url, relayOn) {
-  if (relayOn && request.destination === 'document' && isRelayPage(url)) return NETWORK_LOCK.relay;
-  return NETWORK_LOCK.standard;
+  return relayFor(request, url, relayOn) ? NETWORK_LOCK.relay : NETWORK_LOCK.standard;
 }
 
 const DOCUMENT_DESTINATIONS = new Set(['document', 'iframe', 'frame', 'worker', 'sharedworker']);
@@ -157,7 +160,9 @@ function withSecurityHeaders(response, request, relayOn) {
   headers.set('Referrer-Policy', 'same-origin');
   const type = headers.get('Content-Type') || '';
   if (DOCUMENT_DESTINATIONS.has(request.destination) || type.startsWith('text/html')) {
-    headers.set('Content-Security-Policy', HEADER_CSP);
+    // While online features are off, even a timestamping page gets the
+    // policy without the relay, so the browser refuses it there too.
+    headers.set('Content-Security-Policy', relayFor(request, new URL(request.url), relayOn) ? HEADER_CSP.relay : HEADER_CSP.standard);
     headers.set('Connection-Allowlist', lockFor(request, new URL(request.url), relayOn));
     headers.set(
       'Permissions-Policy',

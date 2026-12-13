@@ -235,9 +235,15 @@ raw.describe('timestamp relay refuses everything else', () => {
 
     const relay = TSA_RELAY_ORIGIN;
     const tsa = encodeURIComponent(TSA_URLS[0]);
-    const outcome = await page.evaluate(
+    const { results: outcome, refusedByPolicy } = await page.evaluate(
       async ({ relay, tsa }) => {
         const results = {};
+        // Requests the page's own security policy refuses (not the guard,
+        // the service worker or the network lock).
+        let refusedByPolicy = false;
+        document.addEventListener('securitypolicyviolation', (e) => {
+          if (e.effectiveDirective === 'connect-src' && e.blockedURI.startsWith(relay)) refusedByPolicy = true;
+        });
         const tryFetch = async (name, url, init) => {
           try {
             const r = await fetch(url, init);
@@ -267,6 +273,19 @@ raw.describe('timestamp relay refuses everything else', () => {
         try {
           navigator.sendBeacon(`${relay}/?url=${tsa}`, secret);
         } catch {}
+        // XMLHttpRequest sidesteps the page guard, which only wraps fetch().
+        results['xhr, around the page guard'] = await new Promise((resolve) => {
+          const x = new XMLHttpRequest();
+          x.open('POST', `${relay}/?url=${tsa}`);
+          x.setRequestHeader('Content-Type', 'application/timestamp-query');
+          x.onload = () => resolve(x.status >= 200 && x.status < 300 ? 'sent' : `refused ${x.status}`);
+          x.onerror = () => resolve('blocked');
+          try {
+            x.send(secret);
+          } catch {
+            resolve('blocked');
+          }
+        });
         await new Promise((resolve) => {
           const img = new Image();
           img.onload = img.onerror = resolve;
@@ -279,19 +298,23 @@ raw.describe('timestamp relay refuses everything else', () => {
           w.onmessage = (e) => resolve(e.data);
           setTimeout(() => resolve('timeout'), 10_000);
         });
-        return results;
+        await new Promise((r) => setTimeout(r, 300));
+        return { results, refusedByPolicy };
       },
       { relay, tsa }
     );
     await page.waitForTimeout(1000);
-    return { outcome, seen, elsewhere };
+    return { outcome, seen, elsewhere, refusedByPolicy };
   }
 
   raw('with the relay switched off, even the Timestamp page reaches nothing', async ({ page, context, server }) => {
-    const { outcome, seen, elsewhere } = await tryTheRelay(page, server, context, 'timestamp-pdf');
+    const { outcome, seen, elsewhere, refusedByPolicy } = await tryTheRelay(page, server, context, 'timestamp-pdf');
     for (const [name, result] of Object.entries(outcome)) {
       expect(result, name).toBe('blocked');
     }
+    // The browser itself refuses it: while off, the service worker serves
+    // this page a policy without the relay.
+    expect(refusedByPolicy, 'the page policy refuses the relay while online features are off').toBe(true);
     expect(seen).toEqual([]);
     expect(elsewhere).toEqual([]);
   });
@@ -306,6 +329,50 @@ raw.describe('timestamp relay refuses everything else', () => {
     }
     expect(seen).toEqual([]);
     expect(elsewhere).toEqual([]);
+  });
+
+  // Where no service worker runs (some private windows, strict settings),
+  // the browser's own policy is the last layer: only timestamping pages list
+  // the relay, and the page guard removes it there too while the setting is
+  // off. XMLHttpRequest and a beacon stand in for code that sidesteps the
+  // guard's fetch() check.
+  raw('without a service worker, the browser keeps the relay out unless the setting is on', async ({ browser, server }) => {
+    const cases = [
+      { route: 'timestamp-pdf', on: false, reaches: false },
+      { route: 'merge-pdf', on: true, reaches: false },
+      // Control: proves the test would see a request that gets through.
+      { route: 'timestamp-pdf', on: true, reaches: true },
+    ];
+    for (const c of cases) {
+      const ctx = await browser.newContext({ serviceWorkers: 'block' });
+      const seen = [];
+      await ctx.route(`${TSA_RELAY_ORIGIN}/**`, (r) => {
+        seen.push(r.request().method());
+        return r.fulfill({ status: 400, body: '' });
+      });
+      if (c.on) await ctx.addInitScript(() => localStorage.setItem('file-tools-relay', 'on'));
+      const p = await ctx.newPage();
+      await p.goto(`${server.url}${c.route}`, { waitUntil: 'load' });
+      await expect(p.locator('html')).toHaveAttribute('data-file-tools-protection', 'reduced');
+      await p.evaluate(async (relay) => {
+        try {
+          navigator.sendBeacon(`${relay}/`, 'secret');
+        } catch {}
+        await new Promise((resolve) => {
+          const x = new XMLHttpRequest();
+          x.open('POST', `${relay}/`);
+          x.onloadend = resolve;
+          try {
+            x.send('secret');
+          } catch {
+            resolve();
+          }
+        });
+      }, TSA_RELAY_ORIGIN);
+      await p.waitForTimeout(500);
+      expect(seen.length > 0, `${c.route}, setting ${c.on ? 'on' : 'off'}: reached the relay`).toBe(c.reaches);
+      await ctx.close();
+    }
   });
 
   raw('the Timestamp page cannot use the relay to send data', async ({ page, context, server }) => {
