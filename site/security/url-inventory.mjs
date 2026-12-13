@@ -63,6 +63,11 @@ export const URL_INVENTORY = [
     hosts: ['docs.github.com'],
   },
   {
+    kind: 'help-link',
+    why: 'Links in the page guard\'s "full privacy protection is off" banner (site/security/guard.js): where to get or update Chrome or Edge, and how to let a site save data in Chrome. The banner only appears when the network lock is not on, so these links are never needed in the lock. Opened in a new tab with no referrer; nothing is sent to them.',
+    hosts: ['www.google.com', 'www.microsoft.com', 'play.google.com', 'support.google.com'],
+  },
+  {
     kind: 'dormant',
     why: 'Default download locations in BentoPDF and its libraries that this build replaces with copies served from this site (VITE_WASM_*, VITE_TESSERACT_*, font settings), or code that only runs on bentopdf.com. If any of these were ever reached, the CSP and service worker would block it and the audit would fail.',
     hosts: [

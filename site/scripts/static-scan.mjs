@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allowedExternalOrigins, metaPolicy, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { allowedExternalOrigins, headerPolicies, metaPolicy, pageOfFile, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
 import { collectLinkTargets, networkLock } from '../security/link-targets.mjs';
 import { TSA_URLS } from '../security/tsa-relay.mjs';
 import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
@@ -68,7 +68,6 @@ function withoutScripts(html) {
     html = next;
   }
 }
-const expectedCsp = metaPolicy();
 const FETCHING = {
   script: ['src'], img: ['src', 'srcset'], iframe: ['src'], frame: ['src'], embed: ['src'],
   object: ['data'], source: ['src', 'srcset'], video: ['src', 'poster'], audio: ['src'],
@@ -95,7 +94,7 @@ function scanHtml(file) {
   const isCsp = (t) => /http-equiv=["']Content-Security-Policy["']/i.test(t || '');
   if (!/^<meta\s+charset=/i.test(firstTags[0] || '') || !isCsp(firstTags[1])) {
     fail('csp-first', `${name}: <head> must start with <meta charset> then the CSP meta tag`);
-  } else if (attrs(firstTags[1]).content !== expectedCsp) {
+  } else if (attrs(firstTags[1]).content !== metaPolicy(pageOfFile(path.relative(dist, file)))) {
     fail('csp-value', `${name}: CSP differs from security/policy.mjs`);
   }
   if ((html.match(/http-equiv=["']Content-Security-Policy["']/gi) || []).length !== 1) {
@@ -202,6 +201,12 @@ function scanServiceWorker() {
     if (lock[1] !== expected) fail('service-worker', `sw.js network lock ${lock[1]} differs from ${expected}`);
   }
   if (!text.includes("headers.set('Connection-Allowlist'")) fail('service-worker', 'sw.js does not send the network lock');
+  const csp = text.match(/const HEADER_CSP = (\{[^\n]*\});/);
+  if (!csp) fail('service-worker', 'sw.js has no HEADER_CSP setting');
+  else if (csp[1] !== JSON.stringify(headerPolicies())) fail('service-worker', 'sw.js header policies differ from security/policy.mjs');
+  else if (TSA_RELAY_ORIGIN && headerPolicies().standard.includes(TSA_RELAY_ORIGIN)) {
+    fail('service-worker', 'the standard header policy must not list the timestamp relay');
+  }
   if (/__[A-Z_]+__/.test(text)) fail('service-worker', 'sw.js has an unfilled placeholder');
   if (fs.existsSync(path.join(dist, '_headers'))) fail('service-worker', 'dist/_headers should not ship');
 }

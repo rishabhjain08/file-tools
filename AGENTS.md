@@ -62,6 +62,19 @@ feature that sends anything over the internet, now or in future, must:
 A feature that cannot meet these stays switched off (`DISABLED_TOOLS` in
 `site/security/policy.mjs`).
 
+## The protection status is always visible
+
+The privacy protection is the reason people use this site. Whenever the
+browser's network lock is not on (Firefox, Safari, every browser on iPhone and
+iPad, Chrome or Edge older than 152, or the protection could not start), the
+banner at the very top of every page (`#ft-protection-note`, in `guard.js`)
+must say so plainly, and give that visitor's steps to fix it, each with a
+link (which browser to use, how to update it, what to allow). It may be
+shortened to one line, never hidden, removed or moved below the page.
+`site/tests/audit/network-lock.spec.mjs` checks every case; extend it when a
+case is added. Any link added to it must be reviewed in
+`site/security/url-inventory.mjs`.
+
 ## Plain words for visitors
 
 Visitors are not technical. Everything the site itself writes for them

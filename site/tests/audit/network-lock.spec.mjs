@@ -201,19 +201,39 @@ test('no tool takes a file before the lock is confirmed', async ({ browser, serv
   await context.close();
 });
 
+// The banner sits at the very top of every page whenever the network lock is
+// not on, says so plainly and gives steps with links to fix it.
+async function expectBannerOnTop(page, situation) {
+  const banner = page.locator('#ft-protection-note');
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveAttribute('data-situation', situation);
+  await expect(banner).toContainText('Full privacy protection is OFF in this browser');
+  await expect(banner).toContainText('To get the full protection');
+  await expect(banner.locator('a[href$="privacy-and-source#network-lock"]')).toHaveCount(1);
+  // First thing on the page, above the Online features bar.
+  expect(await page.evaluate(() => document.body.firstElementChild.id)).toBe('ft-protection-note');
+  expect(await page.evaluate(() => document.querySelector('#ft-protection-note').nextElementSibling.id)).toBe('ft-network-setting');
+  const box = await banner.boundingBox();
+  expect(box.y).toBe(0);
+  // Plain words (AGENTS.md): no developer terms.
+  const text = await banner.textContent();
+  for (const word of [/service worker/i, /\bCSP\b/, /Connection-Allowlist/i, /\brelay/i]) expect(text).not.toMatch(word);
+  return banner;
+}
+
 test('without a service worker the page says protection is reduced', async ({ browser, server }) => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.goto(`${server.url}merge-pdf`, { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'reduced');
-  const note = page.locator('#ft-protection-note');
-  await expect(note).toBeVisible();
-  await expect(note).toContainText('only the basic protection is on');
-  await expect(note.locator('a')).toHaveAttribute('href', `${BASE}privacy-and-source#network-lock`);
+  const banner = await expectBannerOnTop(page, 'not-started');
+  await expect(banner).toContainText('only the basic protection is on');
+  await expect(banner.getByRole('button', { name: 'Reload this page' })).toBeVisible();
+  await expect(banner.locator('a[href="https://support.google.com/chrome/answer/95647"]')).toHaveCount(1);
   await context.close();
 });
 
-test('a browser without the network lock is told so', async ({ browser, server }) => {
+test('a browser too old for the network lock is told how to update', async ({ browser, server }) => {
   const context = await browser.newContext();
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'userAgentData', { value: { brands: [{ brand: 'Chromium', version: '151' }] } });
@@ -221,15 +241,57 @@ test('a browser without the network lock is told so', async ({ browser, server }
   const page = await context.newPage();
   await page.goto(`${server.url}merge-pdf`, { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked', { timeout: 20_000 });
-  const note = page.locator('#ft-protection-note');
-  await expect(note).toContainText('does not support the network lock');
-  await note.getByRole('button', { name: 'Close' }).click();
-  await expect(note).toBeHidden();
-  // Closed notes stay closed on later pages.
+  const banner = await expectBannerOnTop(page, 'old-browser');
+  await expect(banner).toContainText('Update your browser to version 152 or later');
+  await expect(banner.locator('a[href="https://support.google.com/chrome/answer/95414"]')).toHaveCount(1);
+  // It can be shortened to one line, which holds on later pages, but never removed.
+  await banner.getByRole('button', { name: 'Shorten' }).click();
+  await expect(page.locator('#ft-protection-note')).toContainText('Full privacy protection is OFF');
+  await expect(page.locator('#ft-protection-note')).not.toContainText('To get the full protection');
   await page.goto(`${server.url}compress-pdf`, { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked');
-  await expect(page.locator('#ft-protection-note')).toHaveCount(0);
+  await expect(page.locator('#ft-protection-note')).toBeVisible();
+  await expect(page.locator('#ft-protection-note')).not.toContainText('To get the full protection');
+  await page.locator('#ft-protection-note').getByRole('button', { name: 'Show how to fix' }).click();
+  await expect(page.locator('#ft-protection-note')).toContainText('To get the full protection');
   await context.close();
+});
+
+test('other browsers are told which browser to use, with links', async ({ browser, server }) => {
+  const cases = [
+    {
+      situation: 'other-browser',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      links: ['https://www.google.com/chrome/', 'https://www.microsoft.com/edge/download'],
+    },
+    {
+      situation: 'other-browser-android',
+      userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0',
+      links: ['https://play.google.com/store/apps/details?id=com.android.chrome'],
+    },
+    {
+      situation: 'apple-mobile',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      links: ['https://www.google.com/chrome/', 'https://www.microsoft.com/edge/download'],
+    },
+  ];
+  for (const c of cases) {
+    const context = await browser.newContext({ userAgent: c.userAgent });
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'userAgentData', { value: undefined });
+    });
+    const page = await context.newPage();
+    await page.goto(`${server.url}merge-pdf`, { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('data-file-tools-protection', 'locked', { timeout: 20_000 });
+    const banner = await expectBannerOnTop(page, c.situation);
+    for (const href of c.links) {
+      const link = banner.locator(`a[href="${href}"]`);
+      await expect(link, `${c.situation}: ${href}`).toHaveCount(1);
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    await expect(banner.getByRole('button', { name: "Copy this page's address" })).toBeVisible();
+    await context.close();
+  }
 });
 
 test('this browser (Chromium 152+) shows no note', async ({ browser, server }) => {

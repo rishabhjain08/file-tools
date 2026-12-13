@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { metaPolicy, headerPolicy, allowedExternalOrigins, RELAY_PAGES, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
+import { metaPolicy, headerPolicies, allowedExternalOrigins, pageOfFile, RELAY_PAGES, TSA_RELAY_ORIGIN } from '../security/policy.mjs';
 import { collectLinkTargets, networkLock } from '../security/link-targets.mjs';
 import { TSA_URLS } from '../security/tsa-relay.mjs';
 import { MAX_REQUEST_BYTES } from '../relay/tsa-relay.mjs';
@@ -122,7 +122,7 @@ function installServiceWorker() {
   const links = collectLinkTargets(dist, new URL(SITE_URL).host);
   const template = fs.readFileSync(path.join(siteDir, 'security/sw.js'), 'utf8');
   const sw = template
-    .replace('__HEADER_CSP__', JSON.stringify(headerPolicy()))
+    .replace('__HEADER_CSP__', JSON.stringify(headerPolicies()))
     .replace('__ALLOWED_EXTERNAL_ORIGINS__', JSON.stringify(allowedExternalOrigins()))
     .replace('__NETWORK_LOCK__', JSON.stringify(networkLock(links)))
     .replace(
@@ -196,12 +196,12 @@ function externalizeInlineScripts(file, html) {
   return { html: out, count };
 }
 
-function injectHead(html, guardSrc) {
+function injectHead(html, guardSrc, page) {
   const charsetRe = /<meta\s+charset=["']?[^"'>\s]+["']?\s*\/?>\s*/i;
   const withoutCharset = html.replace(charsetRe, '');
   const block =
     `\n    <meta charset="UTF-8" />` +
-    `\n    <meta http-equiv="Content-Security-Policy" content="${metaPolicy()}" />` +
+    `\n    <meta http-equiv="Content-Security-Policy" content="${metaPolicy(page)}" />` +
     `\n    <meta name="referrer" content="same-origin" />` +
     `\n    <script src="${guardSrc}" data-base="${base}"></script>`;
   const headRe = /<head\b[^>]*>/i;
@@ -248,7 +248,7 @@ function hardenHtml(guardName) {
     html = rebrandTitles(stripForeignMetadata(html));
     const ext = externalizeInlineScripts(file, html);
     inlineMoved += ext.count;
-    html = injectHead(ext.html, `${base}${guardName}`);
+    html = injectHead(ext.html, `${base}${guardName}`, pageOfFile(path.relative(dist, file)));
     fs.writeFileSync(file, html);
   }
   log(`added CSP + guard to ${files.length} HTML files; moved ${inlineMoved} inline script(s) to files`);

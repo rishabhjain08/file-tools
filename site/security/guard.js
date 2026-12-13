@@ -63,6 +63,37 @@
   }
   var onRelayPage = !!RELAY && RELAY.pages.indexOf(pageName()) !== -1;
 
+  // ---------------- relay refused by the browser while it is off (no worker)
+  // Only timestamping pages list the relay in their built-in policy. Served
+  // by the service worker, they get a header policy without it while online
+  // features are off. Where no worker serves the page, add a stricter policy
+  // here, before any other script runs, unless the setting (then kept in
+  // localStorage) is on. A browser applies every policy a page has, so this
+  // one cannot be loosened later; switching the setting on reloads the page.
+  if (onRelayPage && !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
+    var storedOn = false;
+    try {
+      storedOn = localStorage.getItem(RELAY_KEY) === 'on';
+    } catch (e) {
+      /* storage blocked: treat as off */
+    }
+    var builtIn = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    if (!storedOn && builtIn && document.head) {
+      var strict = builtIn.getAttribute('content').split(';').map(function (part) {
+        var words = part.trim().split(/\s+/);
+        if (words[0] !== 'connect-src') return part.trim();
+        return words.filter(function (w) {
+          return RELAY.origins.indexOf(w) === -1;
+        }).join(' ');
+      });
+      var meta = document.createElement('meta');
+      meta.httpEquiv = 'Content-Security-Policy';
+      meta.content = strict.join('; ');
+      meta.setAttribute('data-file-tools', 'online-features-off');
+      document.head.appendChild(meta);
+    }
+  }
+
   // ------------------------------------- relay refused while it is off
   if (RELAY && window.fetch) {
     var nativeFetch = window.fetch;
@@ -144,7 +175,7 @@
     root.setAttribute('data-file-tools-protection', state);
     root.setAttribute('data-file-tools-relay', relayOn ? 'on' : 'off');
     hideBar('wait');
-    if (state !== 'locked' || !browserHasLock()) showBar('note');
+    if (state !== 'locked' || !browserHasLock()) renderProtectionNotice();
     renderRelaySetting();
   }
 
@@ -211,7 +242,9 @@
       bar.id = 'ft-network-setting';
       bar.setAttribute('role', 'region');
       bar.setAttribute('aria-label', 'Online features setting');
-      document.body.insertBefore(bar, document.body.firstChild);
+      // Under the protection banner when there is one, otherwise at the top.
+      var banner = document.getElementById('ft-protection-note');
+      document.body.insertBefore(bar, banner ? banner.nextSibling : document.body.firstChild);
     }
     bar.style.cssText =
       'position:relative;z-index:40;padding:6px 12px;text-align:center;font:13px/1.5 system-ui,sans-serif;' +
@@ -279,17 +312,171 @@
     return false;
   }
 
-  var bars = {};
-  var BAR_IDS = { wait: 'ft-protection-wait', note: 'ft-protection-note', link: 'ft-link-blocked' };
-  function showBar(kind, detail) {
-    if (bars[kind] || !isTop) return;
-    if (kind === 'note') {
+  // ------------------------------- top banner: full protection is missing
+  // Shown at the very top of every page whenever the browser's network lock
+  // is not on, with plain steps (and links) to get it. It can be shortened
+  // to one line, never removed: the protection is the point of this site.
+  var CHROME = 'https://www.google.com/chrome/';
+  var EDGE = 'https://www.microsoft.com/edge/download';
+  var CHROME_ANDROID = 'https://play.google.com/store/apps/details?id=com.android.chrome';
+  var CHROME_UPDATE = 'https://support.google.com/chrome/answer/95414';
+  var CHROME_SITE_DATA = 'https://support.google.com/chrome/answer/95647';
+
+  function chromiumVersion() {
+    var brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+    for (var i = 0; i < brands.length; i++) {
+      if (brands[i].brand === 'Chromium') return parseInt(brands[i].version, 10) || 0;
+    }
+    return 0;
+  }
+
+  /** Why the lock is off, and so which steps fix it. */
+  function lockSituation() {
+    var ua = navigator.userAgent || '';
+    var appleTouch = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var version = chromiumVersion();
+    if (appleTouch) return 'apple-mobile';
+    if (version && version < 152) return 'old-browser';
+    if (!version) return /Android/.test(ua) ? 'other-browser-android' : 'other-browser';
+    return 'not-started'; // a browser with the lock, where the protection could not start
+  }
+
+  function el(tag, text, css) {
+    var e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (css) e.style.cssText = css;
+    return e;
+  }
+  var LINK_CSS = 'color:#fde68a;text-decoration:underline;font-weight:600';
+  function outsideLink(href, text) {
+    var a = el('a', text, LINK_CSS);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+  /** A step: plain text with links and buttons mixed in. */
+  function step(parts) {
+    var li = el('li', '', 'margin:4px 0');
+    for (var i = 0; i < parts.length; i++) {
+      li.appendChild(typeof parts[i] === 'string' ? document.createTextNode(parts[i]) : parts[i]);
+    }
+    return li;
+  }
+  function actionButton(text, onClick) {
+    var b = el('button', text,
+      'margin:0 4px;padding:1px 10px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600;' +
+      'background:#111827;color:#fef3c7;border:1px solid #fbbf24');
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function copyAddressButton() {
+    var b = actionButton('Copy this page\'s address', function () {
+      var done = function () {
+        b.textContent = 'Address copied';
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(location.href).then(done, function () {
+          window.prompt('Copy this address:', location.href);
+        });
+      } else {
+        window.prompt('Copy this address:', location.href);
+      }
+    });
+    return b;
+  }
+
+  function protectionSteps(situation) {
+    if (situation === 'apple-mobile') {
+      return [
+        step(['Open this page on a computer or Android phone in ', outsideLink(CHROME, 'Chrome'), ' or ', outsideLink(EDGE, 'Edge'), '.', copyAddressButton()]),
+        step(['On iPhone and iPad it cannot be fixed yet: every browser there, Chrome included, is built on Safari.']),
+      ];
+    }
+    if (situation === 'old-browser') {
+      return [
+        step(['Update your browser to version 152 or later: ', outsideLink(CHROME_UPDATE, 'how to update Chrome'), '. In Edge, install the latest version from ', outsideLink(EDGE, 'Microsoft'), '.']),
+        step(['Then ', actionButton('Reload this page', function () { location.reload(); })]),
+      ];
+    }
+    if (situation === 'other-browser-android') {
+      return [
+        step(['Open this page in ', outsideLink(CHROME_ANDROID, 'Chrome for Android'), ' (version 152 or later).', copyAddressButton()]),
+      ];
+    }
+    if (situation === 'other-browser') {
+      return [
+        step(['Open this page in ', outsideLink(CHROME, 'Google Chrome'), ' or ', outsideLink(EDGE, 'Microsoft Edge'), ' (version 152 or later).', copyAddressButton()]),
+      ];
+    }
+    return [
+      step([actionButton('Reload this page', function () { location.reload(); }), ' Usually this is all it takes.']),
+      step(['If this message comes back, your browser is stopping this site from storing its protection on your device. Allow this site to save data (', outsideLink(CHROME_SITE_DATA, 'how to in Chrome'), '), or use a normal window instead of a private one.']),
+    ];
+  }
+
+  function renderProtectionNotice() {
+    if (!isTop) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', renderProtectionNotice);
+      return;
+    }
+    var situation = lockSituation();
+    var old = document.getElementById('ft-protection-note');
+    if (old) old.remove();
+    var shortened = false;
+    try {
+      shortened = localStorage.getItem(NOTE_KEY) === 'short';
+    } catch (e) {
+      /* ignore */
+    }
+
+    var box = el('div', '',
+      'position:relative;z-index:41;padding:10px 16px;font:14px/1.5 system-ui,sans-serif;color:#fef3c7;' +
+      'background:#7c2d12;border-bottom:2px solid #f59e0b');
+    box.id = 'ft-protection-note';
+    box.setAttribute('role', 'alert');
+    box.setAttribute('data-situation', situation);
+    var inner = el('div', '', 'max-width:960px;margin:0 auto');
+    box.appendChild(inner);
+
+    var head = el('div', '', 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between');
+    var title = el('strong', '⚠ Full privacy protection is OFF in this browser', 'font-size:15px;color:#fff');
+    head.appendChild(title);
+    var toggle = actionButton(shortened ? 'Show how to fix' : 'Shorten', function () {
       try {
-        if (localStorage.getItem(NOTE_KEY)) return;
+        localStorage.setItem(NOTE_KEY, shortened ? 'open' : 'short');
       } catch (e) {
         /* ignore */
       }
+      renderProtectionNotice();
+    });
+    toggle.id = 'ft-protection-toggle';
+    head.appendChild(toggle);
+    inner.appendChild(head);
+
+    if (!shortened) {
+      var why = situation === 'not-started'
+        ? 'File Tools could not switch on its strongest protection here, so only the basic protection is on.'
+        : 'This browser cannot switch on the network lock, which makes the browser itself refuse to send anything anywhere.';
+      inner.appendChild(el('p', why + ' Your files still stay on this device.', 'margin:6px 0 2px'));
+      inner.appendChild(el('p', 'To get the full protection:', 'margin:6px 0 0;font-weight:600;color:#fff'));
+      var list = el('ol', '', 'margin:2px 0 4px;padding-left:22px;list-style:decimal');
+      var steps = protectionSteps(situation);
+      for (var i = 0; i < steps.length; i++) list.appendChild(steps[i]);
+      inner.appendChild(list);
+      var more = el('a', 'What the network lock protects you from', 'color:#fde68a;text-decoration:underline');
+      more.href = base + 'privacy-and-source#network-lock';
+      inner.appendChild(more);
     }
+    document.body.insertBefore(box, document.body.firstChild);
+  }
+
+  var bars = {};
+  var BAR_IDS = { wait: 'ft-protection-wait', link: 'ft-link-blocked' };
+  function showBar(kind, detail) {
+    if (bars[kind] || !isTop) return;
     if (!document.body) {
       document.addEventListener('DOMContentLoaded', function () {
         showBar(kind, detail);
@@ -317,16 +504,6 @@
     } else if (kind === 'wait') {
       text.textContent =
         'One moment: File Tools is switching on its privacy protection. Please choose your file again in a second.';
-    } else {
-      var reduced = root.getAttribute('data-file-tools-protection') !== 'locked';
-      text.textContent = reduced
-        ? 'This browser did not let File Tools start its full privacy protection, so only the basic protection is on. Your files are still processed on this device. '
-        : 'Your browser does not support the network lock, an extra protection that makes the browser itself refuse to send anything except where a tool says so. Your files are still processed on this device. For the strongest protection use Chrome or Edge, version 152 or later. ';
-      var link = document.createElement('a');
-      link.href = base + 'privacy-and-source#network-lock';
-      link.textContent = 'What this means';
-      link.style.cssText = 'color:#fbbf24;text-decoration:underline';
-      text.appendChild(link);
     }
     if (kind !== 'wait') {
       close = document.createElement('button');
@@ -335,13 +512,6 @@
       close.style.cssText =
         'background:none;border:1px solid #6b7280;border-radius:6px;color:#f3f4f6;padding:2px 10px;cursor:pointer';
       close.addEventListener('click', function () {
-        if (kind === 'note') {
-          try {
-            localStorage.setItem(NOTE_KEY, '1');
-          } catch (e) {
-            /* ignore */
-          }
-        }
         hideBar(kind);
       });
     }
