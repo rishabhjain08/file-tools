@@ -268,7 +268,10 @@ fix the visitor's case, each with a link: open the page in Chrome or Edge
 (desktop), Chrome for Android, update a Chromium older than 152, or, where
 the service worker could not start, reload and allow the site to save data.
 On iPhone and iPad it says there is no fix there yet. The banner can be
-shortened to one line but not removed. Its links (Chrome, Edge, Google Play
+shortened but not removed; shortened, it still shows the fix in one line with
+its link, and both forms link to the privacy page's "How to get the full
+protection" (`#full-protection`), which lists every case with its links (also
+in the network lock, as exact link addresses). Its links (Chrome, Edge, Google Play
 and Chrome help pages) are reviewed in `url-inventory.mjs` ("help-link");
 they open in a new tab with no referrer and are never needed in the lock,
 because the banner only appears when the lock is off. The audit checks every

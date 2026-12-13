@@ -64,7 +64,7 @@ export const URL_INVENTORY = [
   },
   {
     kind: 'help-link',
-    why: 'Links in the page guard\'s "full privacy protection is off" banner (site/security/guard.js): where to get or update Chrome or Edge, and how to let a site save data in Chrome. The banner only appears when the network lock is not on, so these links are never needed in the lock. Opened in a new tab with no referrer; nothing is sent to them.',
+    why: 'Links in the page guard\'s "full privacy protection is off" banner (site/security/guard.js) and the privacy page\'s "How to get the full protection": where to get or update Chrome or Edge, and how to let a site save data in Chrome. The privacy page\'s copies are also in LINK_HOSTS below, so they open under the network lock. Opened in a new tab with no referrer; nothing is sent to them.',
     hosts: ['www.google.com', 'www.microsoft.com', 'play.google.com', 'support.google.com'],
   },
   {
@@ -98,5 +98,9 @@ export const URL_INVENTORY = [
 export const LINK_HOSTS = [
   { host: 'github.com', why: 'Source code (AGPL), BentoPDF and OmniTools projects, licences.' },
   { host: 'docs.github.com', why: "GitHub's privacy statement (Privacy page: the site is hosted on GitHub Pages)." },
+  { host: 'www.google.com', why: 'Where to get Chrome (privacy page, "How to get the full protection").' },
+  { host: 'www.microsoft.com', why: 'Where to get Edge (privacy page, "How to get the full protection").' },
+  { host: 'play.google.com', why: 'Chrome for Android on Google Play (privacy page, "How to get the full protection").' },
+  { host: 'support.google.com', why: 'Chrome help: updating Chrome, letting a site save data (privacy page, "How to get the full protection").' },
   { host: 'support.mozilla.org', why: 'Help link inside the bundled pdf.js viewer.' },
 ];

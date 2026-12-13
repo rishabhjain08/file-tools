@@ -70,7 +70,10 @@ iPad, Chrome or Edge older than 152, or the protection could not start), the
 banner at the very top of every page (`#ft-protection-note`, in `guard.js`)
 must say so plainly, and give that visitor's steps to fix it, each with a
 link (which browser to use, how to update it, what to allow). It may be
-shortened to one line, never hidden, removed or moved below the page.
+shortened, never hidden, removed or moved below the page; shortened, it
+still gives the fix in one line with its link, and links to "How to get the
+full protection" on the privacy page (`#full-protection`), which lists every
+case. Keep that section and the banner in step.
 `site/tests/audit/network-lock.spec.mjs` checks every case; extend it when a
 case is added. Any link added to it must be reviewed in
 `site/security/url-inventory.mjs`.
