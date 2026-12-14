@@ -68,7 +68,9 @@ The privacy protection is the reason people use this site. Whenever the
 browser's network lock is not on (Firefox, Safari, every browser on iPhone and
 iPad, Chrome or Edge older than 152, or the protection could not start), the
 banner at the very top of every page (`#ft-protection-note`, in `guard.js`)
-must say so plainly, and give that visitor's steps to fix it, each with a
+must say so plainly, as what the browser supports ("This browser does not
+support full privacy protection"), never as the site being "off" or failing,
+and give that visitor's steps to fix it, each with a
 link (which browser to use, how to update it, what to allow). It may be
 shortened, never hidden, removed or moved below the page; shortened, it
 still gives the fix in one line with its link, and links to "How to get the

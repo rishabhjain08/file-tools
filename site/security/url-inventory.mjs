@@ -64,7 +64,7 @@ export const URL_INVENTORY = [
   },
   {
     kind: 'help-link',
-    why: 'Links in the page guard\'s "full privacy protection is off" banner (site/security/guard.js) and the privacy page\'s "How to get the full protection": where to get or update Chrome or Edge, and how to let a site save data in Chrome. The privacy page\'s copies are also in LINK_HOSTS below, so they open under the network lock. Opened in a new tab with no referrer; nothing is sent to them.',
+    why: 'Links in the page guard\'s "this browser does not support full privacy protection" banner (site/security/guard.js) and the privacy page\'s "How to get the full protection": where to get or update Chrome or Edge, and how to let a site save data in Chrome. The privacy page\'s copies are also in LINK_HOSTS below, so they open under the network lock. Opened in a new tab with no referrer; nothing is sent to them.',
     hosts: ['www.google.com', 'www.microsoft.com', 'play.google.com', 'support.google.com'],
   },
   {

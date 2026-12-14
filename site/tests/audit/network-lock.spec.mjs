@@ -207,7 +207,15 @@ async function expectBannerOnTop(page, situation) {
   const banner = page.locator('#ft-protection-note');
   await expect(banner).toBeVisible();
   await expect(banner).toHaveAttribute('data-situation', situation);
-  await expect(banner).toContainText('Full privacy protection is OFF in this browser');
+  // It says what the browser supports, never that protection is "off".
+  await expect(banner.locator('strong').first()).toHaveText(
+    situation === 'not-started'
+      ? '\u26A0 Full privacy protection has not started in this browser'
+      : situation === 'old-browser'
+        ? '\u26A0 This browser version does not support full privacy protection'
+        : '\u26A0 This browser does not support full privacy protection'
+  );
+  await expect(banner).not.toContainText(/\bOFF\b/i);
   await expect(banner).toContainText('To get the full protection');
   await expect(banner.locator('a[href$="privacy-and-source#network-lock"]')).toHaveCount(1);
   await expect(banner.locator('#ft-protection-all-steps')).toHaveAttribute('href', /privacy-and-source#full-protection$/);
@@ -250,7 +258,7 @@ test('a browser too old for the network lock is told how to update', async ({ br
   await banner.getByRole('button', { name: 'Shorten' }).click();
   const expectShort = async () => {
     const note = page.locator('#ft-protection-note');
-    await expect(note).toContainText('Full privacy protection is OFF');
+    await expect(note).toContainText('This browser version does not support full privacy protection');
     await expect(note).not.toContainText('To get the full protection');
     await expect(note.locator('#ft-protection-fix')).toContainText('Fix: update your browser to version 152 or later');
     await expect(note.locator('#ft-protection-fix a[href="https://support.google.com/chrome/answer/95414"]')).toHaveCount(1);

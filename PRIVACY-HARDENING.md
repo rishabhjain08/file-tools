@@ -255,7 +255,7 @@ page confirms it applies the lock (a message round trip, normally a fraction of
 a second; on a first visit, the one automatic reload). The result is recorded
 as `<html data-file-tools-protection="locked">`. If no service worker can run
 (some private modes), the page records `reduced`, still works under the meta
-policy, and shows a note saying the full protection is off.
+policy, and shows the banner saying full protection has not started.
 
 **Other browsers.** Firefox and Safari ignore the header (Mozilla's position is
 positive, so it should start working there without changes). They keep the CSP
@@ -263,7 +263,9 @@ and service worker, but pop-ups, navigation and WebRTC are not covered. On
 iOS every browser uses WebKit, so no browser there has the lock yet.
 
 Whenever the lock is not on, the guard puts a banner at the very top of every
-page ("Full privacy protection is OFF in this browser") with the steps that
+page ("This browser does not support full privacy protection", or "...has not
+started" where the service worker could not start; never "off", which
+would suggest the site failed) with the steps that
 fix the visitor's case, each with a link: open the page in Chrome or Edge
 (desktop), Chrome for Android, update a Chromium older than 152, or, where
 the service worker could not start, reload and allow the site to save data.

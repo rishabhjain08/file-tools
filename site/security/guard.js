@@ -433,6 +433,12 @@
     }
     return ['Fix: ', actionButton('Reload this page', function () { location.reload(); }), ' and allow this site to save data if it comes back.'];
   }
+  /** The banner's heading: what this browser supports. */
+  function protectionTitle(situation) {
+    if (situation === 'old-browser') return 'This browser version does not support full privacy protection';
+    if (situation === 'not-started') return 'Full privacy protection has not started in this browser';
+    return 'This browser does not support full privacy protection';
+  }
   // Every case, with all its links, on the privacy page.
   var FIX_PAGE = 'privacy-and-source#full-protection';
 
@@ -462,7 +468,8 @@
     box.appendChild(inner);
 
     var head = el('div', '', 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between');
-    var title = el('strong', '⚠ Full privacy protection is OFF in this browser', 'font-size:15px;color:#fff');
+    // Say what the browser supports, not that the site is "off" or failing.
+    var title = el('strong', '\u26A0 ' + protectionTitle(situation), 'font-size:15px;color:#fff');
     head.appendChild(title);
     var toggle = actionButton(shortened ? 'Show details' : 'Shorten', function () {
       try {
@@ -491,8 +498,8 @@
       inner.appendChild(fix);
     } else {
       var why = situation === 'not-started'
-        ? 'File Tools could not switch on its strongest protection here, so only the basic protection is on.'
-        : 'This browser cannot switch on the network lock, which makes the browser itself refuse to send anything anywhere.';
+        ? 'This browser has not let File Tools start the network lock yet, so only the basic protection is on.'
+        : 'The network lock makes the browser itself refuse to send anything anywhere, and this browser does not have it yet.';
       inner.appendChild(el('p', why + ' Your files still stay on this device.', 'margin:6px 0 2px'));
       inner.appendChild(el('p', 'To get the full protection:', 'margin:6px 0 0;font-weight:600;color:#fff'));
       var list = el('ol', '', 'margin:2px 0 4px;padding-left:22px;list-style:decimal');
